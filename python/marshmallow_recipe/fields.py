@@ -1216,18 +1216,18 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
         invalid_msg = str(field.default_error_messages.get("invalid", ""))
         obj_type = getattr(field, "OBJ_TYPE", None) if "{obj_type}" in invalid_msg else None
 
-        old = field._serialize  # type: ignore
+        old = field._serialize  # noqa: SLF001
 
         def _serialize_with_validate(self: TField, value: Any, attr: Any, obj: Any, **kwargs: Any) -> Any:
             if value is not None and not (
                 isinstance(value, type_guards) and not isinstance(value, type_guards_to_exclude)
             ):
                 if obj_type is not None:
-                    raise self.make_error(fail_key, obj_type=obj_type)  # type: ignore
-                raise self.make_error(fail_key)  # type: ignore
+                    raise self.make_error(fail_key, obj_type=obj_type)
+                raise self.make_error(fail_key)
             return old(value, attr, obj, **kwargs)
 
-        field._serialize = types.MethodType(_serialize_with_validate, field)  # type: ignore
+        field._serialize = types.MethodType(_serialize_with_validate, field)  # noqa: SLF001
 
         return field
 
@@ -1241,14 +1241,14 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
 
         fail_key = "invalid" if "invalid" in field.default_error_messages else "validator_failed"
 
-        old = field._validated  # type: ignore
+        old = field._validated  # noqa: SLF001
 
         def _validated(self: TField, value: Any) -> Any:
             if not isinstance(value, type_guards):
-                raise self.make_error(fail_key)  # type: ignore
-            return old(value)
+                raise self.make_error(fail_key)
+            return old(value)  # ty: ignore[not-callable]
 
-        field._validated = types.MethodType(_validated, field)  # type: ignore
+        field._validated = types.MethodType(_validated, field)  # ty: ignore[invalid-assignment]  # noqa: SLF001
 
         return field
 
@@ -1288,7 +1288,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
 
         def _deserialize(self, value: Any, attr: Any, data: Any, **kwargs: Any) -> Any:
             result = super()._deserialize(value, attr, data, **kwargs)
-            if result is not None:  # type: ignore
+            if result is not None:
                 if self.strip_whitespaces:
                     result = result.strip()
                     if self.allow_none and len(result) == 0:
@@ -1397,12 +1397,12 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
     class DateTimeFieldV3(m.fields.DateTime):
         SERIALIZATION_FUNCS = {  # noqa: RUF012
             "iso": datetime.datetime.isoformat,
-            "timestamp": m.fields.DateTime.SERIALIZATION_FUNCS["timestamp"],  # type: ignore
+            "timestamp": m.fields.DateTime.SERIALIZATION_FUNCS["timestamp"],
         }
 
         DESERIALIZATION_FUNCS = {  # noqa: RUF012
             "iso": datetime.datetime.fromisoformat,
-            "timestamp": m.fields.DateTime.DESERIALIZATION_FUNCS["timestamp"],  # type: ignore
+            "timestamp": m.fields.DateTime.DESERIALIZATION_FUNCS["timestamp"],
         }
 
         def _deserialize(self, value: Any, attr: Any, data: Any, **kwargs: Any) -> Any:
@@ -1569,7 +1569,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
             errors = []
             for field in self.fields:
                 try:
-                    return field._serialize(value, attr, obj, **kwargs)
+                    return field._serialize(value, attr, obj, **kwargs)  # noqa: SLF001
                 except m.ValidationError as e:
                     errors.append(e.messages)
             raise m.ValidationError(message=errors, field_name=attr)
@@ -1625,16 +1625,16 @@ else:
     ) -> TField:
         fail_key = "invalid" if "invalid" in field.default_error_messages else "validator_failed"
 
-        old = field._serialize  # type: ignore
+        old = field._serialize  # noqa: SLF001
 
         def _serialize_with_validate(self: TField, value: Any, attr: Any, obj: Any, **kwargs: Any) -> Any:
             if value is not None and not (
                 isinstance(value, type_guards) and not isinstance(value, type_guards_to_exclude)
             ):
-                self.fail(fail_key)  # type: ignore
+                self.fail(fail_key)
             return old(value, attr, obj, **kwargs)
 
-        field._serialize = types.MethodType(_serialize_with_validate, field)  # type: ignore
+        field._serialize = types.MethodType(_serialize_with_validate, field)  # noqa: SLF001
 
         return field
 
@@ -1648,14 +1648,14 @@ else:
 
         fail_key = "invalid" if "invalid" in field.default_error_messages else "validator_failed"
 
-        old = field._validated  # type: ignore
+        old = field._validated  # noqa: SLF001
 
         def _validated(self: TField, value: Any) -> Any:
             if value not in (None, m.missing) and not isinstance(value, type_guards):
-                raise self.fail(fail_key)  # type: ignore
-            return old(value)
+                raise self.fail(fail_key)
+            return old(value)  # ty: ignore[not-callable]
 
-        field._validated = types.MethodType(_validated, field)  # type: ignore
+        field._validated = types.MethodType(_validated, field)  # ty: ignore[invalid-assignment]  # noqa: SLF001
 
         return field
 
@@ -1663,7 +1663,7 @@ else:
 
     dateutil_tz_utc_cls: type[datetime.tzinfo] | None
     try:
-        import dateutil.tz  # type: ignore
+        import dateutil.tz  # ty: ignore[import-not-found]
 
         dateutil_tz_utc_cls = dateutil.tz.tzutc
     except ImportError:
@@ -1704,7 +1704,7 @@ else:
         def _deserialize(self, value: Any, attr: Any, data: Any, **_: Any) -> Any:
             result = super()._deserialize(value, attr, data)
 
-            if result is not None:  # type: ignore
+            if result is not None:
                 if self.strip_whitespaces:
                     result = result.strip()
                     if self.allow_none and len(result) == 0:
@@ -1753,7 +1753,7 @@ else:
     class FloatFieldV2(m.fields.Float):
         def _validated(self, value: Any) -> float:
             num = super()._validated(value)
-            if num is not None and (math.isnan(num) or num == float("inf") or num == float("-inf")):  # type: ignore[reportUnnecessaryComparison]
+            if num is not None and (math.isnan(num) or num == float("inf") or num == float("-inf")):
                 self.fail("invalid")
             return num
 
@@ -1809,7 +1809,7 @@ else:
 
         def _validated(self, value: Any) -> decimal.Decimal:
             num = super()._validated(value)
-            if num is not None and (num.is_nan() or num.is_infinite()):  # type: ignore[reportUnnecessaryComparison]
+            if num is not None and (num.is_nan() or num.is_infinite()):
                 self.fail("invalid")
             return num
 
@@ -1817,11 +1817,11 @@ else:
 
     class DateTimeFieldV2(m.fields.DateTime):
         @staticmethod
-        def __iso_serialize(v: datetime.datetime) -> str:  # type: ignore
+        def __iso_serialize(v: datetime.datetime) -> str:
             return datetime.datetime.isoformat(v)
 
         @staticmethod
-        def __timestamp_serialize(v: datetime.datetime) -> float:  # type: ignore
+        def __timestamp_serialize(v: datetime.datetime) -> float:
             return v.timestamp()
 
         @staticmethod
@@ -1855,7 +1855,7 @@ else:
             self.format = format or "iso"
 
         def _add_to_schema(self, field_name: str, schema: Any) -> None:
-            super()._add_to_schema(field_name, schema)  # type: ignore[misc]
+            super()._add_to_schema(field_name, schema)  # ty: ignore[missing-attribute]
 
         def _serialize(self, value: Any, attr: Any, obj: Any, **kwargs: Any) -> Any:
             if value is None:
@@ -1885,7 +1885,7 @@ else:
                     raise self.fail("invalid")
             else:
                 try:
-                    result = datetime.datetime.strptime(value, self.format)
+                    result = datetime.datetime.strptime(value, self.format)  # ty: ignore[invalid-argument-type]
                 except (TypeError, AttributeError, ValueError):
                     raise self.fail("invalid")
 
@@ -2040,7 +2040,7 @@ else:
             if self.keys is None:
                 keys = {k: k for k in value}
             else:
-                keys = {k: self.keys._serialize(k, None, None, **kwargs) for k in value}
+                keys = {k: self.keys._serialize(k, None, None, **kwargs) for k in value}  # noqa: SLF001
 
             result = {}
             if self.values is None:
@@ -2049,7 +2049,7 @@ else:
                         result[keys[k]] = v
             else:
                 for k, v in value.items():
-                    result[keys[k]] = self.values._serialize(v, None, None, **kwargs)
+                    result[keys[k]] = self.values._serialize(v, None, None, **kwargs)  # noqa: SLF001
 
             return result
 
@@ -2060,7 +2060,7 @@ else:
             if self.keys is None and self.values is None:
                 return value
 
-            errors = collections.defaultdict(dict)  # type: ignore
+            errors = collections.defaultdict(dict)
 
             if self.keys is None:
                 keys = {k: k for k in value}
@@ -2105,7 +2105,7 @@ else:
             errors = []
             for field in self.fields:
                 try:
-                    return field._serialize(value, attr, obj, **kwargs)
+                    return field._serialize(value, attr, obj, **kwargs)  # noqa: SLF001
                 except m.ValidationError as e:
                     errors.append(e.messages)
             raise m.ValidationError(message=errors, field_name=attr)

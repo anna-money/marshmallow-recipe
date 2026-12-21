@@ -134,10 +134,11 @@ class TestFrozenSetDump:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(FrozenSetOf[int](**{"items": "not a frozenset"}), id="string"),  # type: ignore[arg-type]
-            pytest.param(FrozenSetOf[int](**{"items": [1, 2, 3]}), id="list"),  # type: ignore[arg-type]
-            pytest.param(FrozenSetOf[int](**{"items": {1, 2, 3}}), id="set"),  # type: ignore[arg-type]
-            pytest.param(FrozenSetOf[int](**{"items": 123}), id="int"),  # type: ignore[arg-type]
+            # ty: ignore[invalid-argument-type]
+            pytest.param(FrozenSetOf[int](**{"items": "not a frozenset"}), id="string"),
+            pytest.param(FrozenSetOf[int](**{"items": [1, 2, 3]}), id="list"),  # ty: ignore[invalid-argument-type]
+            pytest.param(FrozenSetOf[int](**{"items": {1, 2, 3}}), id="set"),  # ty: ignore[invalid-argument-type]
+            pytest.param(FrozenSetOf[int](**{"items": 123}), id="int"),  # ty: ignore[invalid-argument-type]
         ],
     )
     def test_invalid_type(self, impl: Serializer, obj: FrozenSetOf[int]) -> None:
@@ -147,7 +148,7 @@ class TestFrozenSetDump:
             assert exc.value.messages == {"items": ["Not a valid frozenset."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithFrozenSetInvalidError(**{"items": "not a frozenset"})  # type: ignore[arg-type]
+        obj = WithFrozenSetInvalidError(**{"items": "not a frozenset"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithFrozenSetInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

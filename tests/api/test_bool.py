@@ -197,9 +197,9 @@ class TestBoolDumpInvalidType:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(ValueOf[bool](**{"value": "not a bool"}), id="string"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[bool](**{"value": 1}), id="int"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[bool](**{"value": []}), id="list"),  # type: ignore[arg-type]
+            pytest.param(ValueOf[bool](**{"value": "not a bool"}), id="string"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[bool](**{"value": 1}), id="int"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[bool](**{"value": []}), id="list"),  # ty: ignore[invalid-argument-type]
         ],
     )
     def test_invalid_type(self, impl: Serializer, obj: ValueOf[bool]) -> None:
@@ -209,7 +209,7 @@ class TestBoolDumpInvalidType:
             assert exc.value.messages == {"value": ["Not a valid boolean."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithBoolInvalidError(**{"value": "not a bool"})  # type: ignore[arg-type]
+        obj = WithBoolInvalidError(**{"value": "not a bool"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithBoolInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

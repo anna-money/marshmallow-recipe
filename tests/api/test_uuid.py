@@ -78,11 +78,12 @@ class TestUuidDump:
         "obj",
         [
             pytest.param(
-                ValueOf[uuid.UUID](**{"value": "550e8400-e29b-41d4-a716-446655440000"}),  # type: ignore[arg-type]
+                # ty: ignore[invalid-argument-type]
+                ValueOf[uuid.UUID](**{"value": "550e8400-e29b-41d4-a716-446655440000"}),
                 id="string",
             ),
             pytest.param(
-                ValueOf[uuid.UUID](**{"value": 123}),  # type: ignore[arg-type]
+                ValueOf[uuid.UUID](**{"value": 123}),  # ty: ignore[invalid-argument-type]
                 id="int",
             ),
         ],
@@ -94,7 +95,7 @@ class TestUuidDump:
             assert exc.value.messages == {"value": ["Not a valid UUID."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithUuidInvalidError(**{"value": "not-a-uuid"})  # type: ignore[arg-type]
+        obj = WithUuidInvalidError(**{"value": "not-a-uuid"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithUuidInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

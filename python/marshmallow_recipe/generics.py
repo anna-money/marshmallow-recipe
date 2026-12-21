@@ -8,10 +8,11 @@ import uuid
 from collections.abc import Mapping
 from typing import Annotated, Any, Generic, Literal, NewType, TypeAliasType, TypeVar, Union, get_args, get_origin
 
-_GenericAlias: type[typing._GenericAlias] = typing._GenericAlias  # type: ignore
+_GenericAlias: type[typing._GenericAlias] = typing._GenericAlias  # ty: ignore[missing-attribute]  # noqa: SLF001
 
 
-type TypeLike = type | TypeVar | types.UnionType | types.GenericAlias | _GenericAlias | NewType  # type: ignore[valid-type]
+# ty: ignore[invalid-type-form]
+type TypeLike = type | TypeVar | types.UnionType | types.GenericAlias | _GenericAlias | NewType
 type FieldsTypeMap = dict[str, TypeLike]
 type TypeVarMap = dict[TypeVar, TypeLike]
 type FieldsClassMap = dict[str, TypeLike]
@@ -134,7 +135,7 @@ def build_subscripted_type(t: TypeLike, type_var_map: TypeVarMap) -> TypeLike:
 
     origin = get_origin(t)
     if origin is Union or origin is types.UnionType:
-        return Union[*(build_subscripted_type(x, type_var_map) for x in get_args(t))]
+        return Union[*(build_subscripted_type(x, type_var_map) for x in get_args(t))]  # ty: ignore[invalid-type-form]
 
     if origin is Annotated:
         t, *annotations = get_args(t)

@@ -121,7 +121,7 @@ _KEY_AND_VALUE_ERROR_CASES = [
     ),
     pytest.param(
         DictOf[int, Address],
-        {"not_int": Address(street=1, city="NYC", zip_code="10001")},  # type: ignore[arg-type]
+        {"not_int": Address(street=1, city="NYC", zip_code="10001")},  # ty: ignore[invalid-argument-type]
         b'{"data":{"not_int":{"street":1,"city":"NYC","zip_code":"10001"}}}',
         {"data": {"not_int": {"key": ["Not a valid integer."], "value": {"street": ["Not a valid string."]}}}},
         id="dataclass_value",
@@ -309,9 +309,9 @@ class TestDictDump:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(DictOf[str, int](**{"data": "not a dict"}), id="string"),  # type: ignore[arg-type]
-            pytest.param(DictOf[str, int](**{"data": [1, 2, 3]}), id="list"),  # type: ignore[arg-type]
-            pytest.param(DictOf[str, int](**{"data": 123}), id="int"),  # type: ignore[arg-type]
+            pytest.param(DictOf[str, int](**{"data": "not a dict"}), id="string"),  # ty: ignore[invalid-argument-type]
+            pytest.param(DictOf[str, int](**{"data": [1, 2, 3]}), id="list"),  # ty: ignore[invalid-argument-type]
+            pytest.param(DictOf[str, int](**{"data": 123}), id="int"),  # ty: ignore[invalid-argument-type]
         ],
     )
     def test_invalid_type(self, impl: Serializer, obj: DictOf[str, int]) -> None:
@@ -321,21 +321,21 @@ class TestDictDump:
             assert exc.value.messages == {"data": ["Not a valid dict."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithDictInvalidError(**{"data": "not a dict"})  # type: ignore[arg-type]
+        obj = WithDictInvalidError(**{"data": "not a dict"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithDictInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"data": ["Custom invalid message"]}
 
     def test_value_wrong_type(self, impl: Serializer) -> None:
-        obj = DictOf[str, int](**{"data": {"a": "not_int"}})  # type: ignore[arg-type]
+        obj = DictOf[str, int](**{"data": {"a": "not_int"}})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(DictOf[str, int], obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"data": {"a": {"value": ["Not a valid integer."]}}}
 
     def test_nested_value_wrong_type(self, impl: Serializer) -> None:
-        obj = DictOf[str, Address](**{"data": {"home": "not_an_address"}})  # type: ignore[arg-type]
+        obj = DictOf[str, Address](**{"data": {"home": "not_an_address"}})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(DictOf[str, Address], obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -344,7 +344,7 @@ class TestDictDump:
             }
 
     def test_multiple_value_errors(self, impl: Serializer) -> None:
-        obj = DictOf[str, int](**{"data": {"a": "not_int", "b": "also_not_int"}})  # type: ignore[arg-type]
+        obj = DictOf[str, int](**{"data": {"a": "not_int", "b": "also_not_int"}})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(DictOf[str, int], obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -417,7 +417,7 @@ class TestDictDump:
             assert exc.value.messages == error_messages
 
     def test_key_wrong_type(self, impl: Serializer) -> None:
-        obj = DictOf[int, str](**{"data": {"not_int": "x"}})  # type: ignore[dict-item]
+        obj = DictOf[int, str](**{"data": {"not_int": "x"}})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(DictOf[int, str], obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -450,7 +450,7 @@ class TestDictDump:
         assert result == {field: _UNCHECKED_KEYS}
 
     def test_unchecked_key_value_wrong_type(self, impl: Serializer) -> None:
-        obj = DictOf[Any, int](data={1: "x"})  # type: ignore[dict-item]
+        obj = DictOf[Any, int](data={1: "x"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump_raw(DictOf[Any, int], obj)
         if impl.supports_proper_validation_errors_on_dump:

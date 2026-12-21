@@ -723,7 +723,7 @@ def test_non_dataclass_error() -> None:
         name: str
 
     with pytest.raises(ValueError, match="is not a dataclass"):
-        mr.json_schema(NotADataclass)  # type: ignore
+        mr.json_schema(NotADataclass)  # ty: ignore[invalid-argument-type]
 
 
 def test_generic_simple() -> None:
@@ -1088,7 +1088,7 @@ def test_none_value_handling_does_not_change_json_schema_shape() -> None:
 
 def _assert_nullable_property(inner_annotation: Any, expected_property: dict[str, object]) -> None:
     cls = dataclasses.make_dataclass("M", [("v", inner_annotation | None)], frozen=True, slots=True, kw_only=True)
-    assert mr.json_schema(cls) == {
+    assert mr.json_schema(cls) == {  # ty: ignore[invalid-argument-type]
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "title": "M",
@@ -1174,7 +1174,7 @@ def test_unsupported_dict_key(key_type: Any) -> None:
     cls = dataclasses.make_dataclass("WithUnsupportedKey", [("data", dict[key_type, str])], frozen=True, kw_only=True)
 
     with pytest.raises(ValueError, match="Unsupported dict key"):
-        mr.json_schema(cls)
+        mr.json_schema(cls)  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.parametrize(
@@ -1187,7 +1187,7 @@ def test_unsupported_dict_key(key_type: Any) -> None:
 def test_unchecked_dict_key(field_type: Any, expected_property: dict[str, object]) -> None:
     cls = dataclasses.make_dataclass("M", [("v", field_type)], frozen=True, slots=True, kw_only=True)
 
-    assert mr.json_schema(cls) == {
+    assert mr.json_schema(cls) == {  # ty: ignore[invalid-argument-type]
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "title": "M",
@@ -1211,7 +1211,7 @@ type _AliasId = int
 def test_wrapped_scalar(field_type: Any, expected_property: dict[str, object]) -> None:
     cls = dataclasses.make_dataclass("M", [("v", field_type)], frozen=True, slots=True, kw_only=True)
 
-    assert mr.json_schema(cls) == {
+    assert mr.json_schema(cls) == {  # ty: ignore[invalid-argument-type]
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "title": "M",

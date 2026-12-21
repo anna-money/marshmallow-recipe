@@ -413,7 +413,7 @@ class TestDirectDictLoad:
     def test_frozen_no_slots_immutability(self, impl: Serializer) -> None:
         result = impl.load(FrozenNoSlots, b'{"name":"test","value":123}')
         with pytest.raises(dataclasses.FrozenInstanceError):
-            result.name = "changed"  # type: ignore[misc]
+            result.name = "changed"  # ty: ignore[invalid-assignment]
 
     def test_default_factory_independence(self, impl: Serializer) -> None:
         r1 = impl.load(PlainWithDefaults, b'{"name":"a"}')
