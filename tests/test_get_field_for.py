@@ -973,7 +973,7 @@ def test_get_field_for_str_dict_key_has_no_key_field() -> None:
 def test_get_field_for_dict_key_serializes_to_str(key_type: type, value: Any, expected: str) -> None:
     field = mr.get_field_for(dict[key_type, str], mr.Metadata({}), None, None)  # ty: ignore[invalid-type-form]
     key_field = get_dict_key_field(field)
-    assert key_field._serialize(value, None, None) == expected  # noqa: SLF001
+    assert key_field.serialize("key", {"key": value}) == expected
 
 
 @pytest.mark.parametrize(
