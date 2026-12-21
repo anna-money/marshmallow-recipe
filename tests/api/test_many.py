@@ -8,7 +8,7 @@ from .conftest import OptionalValueOf, Serializer, ValueOf
 @pytest.fixture
 def skip_if_no_many(impl: Serializer) -> None:
     if not impl.supports_many:
-        pytest.skip("many not supported")
+        pytest.skip("many not supported")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
 
 
 @pytest.mark.usefixtures("skip_if_no_many")

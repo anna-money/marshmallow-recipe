@@ -216,4 +216,4 @@ version = f"{__version__}, Python {sys.version}"
 
 from marshmallow_recipe import nuked  # noqa: E402
 
-__all__ = (*__all__, "nuked")  # pyright: ignore[reportUnsupportedDunderAll]
+__all__ = (*__all__, "nuked")

@@ -27,7 +27,7 @@ from typing import Annotated, Any, ClassVar, Literal, NewType, TypeAliasType, Un
 
 import marshmallow
 
-from .. import NamingCase, _nuked as nuked  # type: ignore[attr-defined]
+from .. import NamingCase, _nuked as nuked  # ty: ignore[missing-module-member]
 from ..bake import bake_schema
 from ..generics import get_fields_type_map, subscript_with_any, validate_dict_key_type
 from ..hooks import get_pre_loads
@@ -67,7 +67,7 @@ def build_combined_validator(validators: list[Callable]) -> Callable[[Any], list
 
 
 class _PyMemberDef(ctypes.Structure):
-    _fields_: ClassVar[list[tuple[str, type]]] = [  # type: ignore[assignment]
+    _fields_: ClassVar[list[tuple[str, type]]] = [  # ty: ignore[incompatible-attribute-override]
         ("name", ctypes.c_void_p),
         ("type", ctypes.c_int),
         ("offset", ctypes.c_ssize_t),
@@ -75,7 +75,7 @@ class _PyMemberDef(ctypes.Structure):
 
 
 class _PyMemberDescrObject(ctypes.Structure):
-    _fields_: ClassVar[list[tuple[str, type]]] = [  # type: ignore[assignment]
+    _fields_: ClassVar[list[tuple[str, type]]] = [  # ty: ignore[incompatible-attribute-override]
         ("ob_refcnt", ctypes.c_ssize_t),
         ("ob_type", ctypes.c_void_p),
         ("d_type", ctypes.c_void_p),
@@ -189,13 +189,13 @@ def _try_find_inner_dataclass(cls: Any) -> type | None:
         return None
 
     if dataclasses.is_dataclass(origin):
-        return origin  # type: ignore[return-value]
+        return origin
 
     return None
 
 
 def _analyze_dataclass_options(cls: Any, naming_case: NamingCase | None) -> _DataclassOptions:
-    origin: type = get_origin(cls) or cls  # type: ignore[assignment]
+    origin: type = get_origin(cls) or cls
 
     if not dataclasses.is_dataclass(origin):
         raise TypeError(f"{origin} is not a dataclass")
@@ -226,7 +226,7 @@ def _analyze_load_strategy(cls: type) -> nuked.LoadStrategy:
     dc_params = getattr(cls, "__dataclass_params__", None)
     dataclass_init_enabled = dc_params.init if dc_params else True
 
-    all_fields_have_init = all(field.init for field in dataclasses.fields(cls))
+    all_fields_have_init = all(field.init for field in dataclasses.fields(cls))  # ty: ignore[invalid-argument-type]
     common = dataclass_init_enabled and not has_post_init and all_fields_have_init
 
     dataclass_bases = [klass for klass in cls.__mro__ if klass is not object and dataclasses.is_dataclass(klass)]
@@ -322,7 +322,7 @@ class _BuildContext:
     def __build_dataclass_core(
         self, cls: Any, naming_case: NamingCase | None, opts: _DataclassOptions
     ) -> tuple[list[Any], list[tuple[str, str | None]], list[Any]]:
-        origin: type = get_origin(cls) or cls  # type: ignore[assignment]
+        origin: type = get_origin(cls) or cls
 
         pre_loads = get_pre_loads(origin)
 
@@ -331,7 +331,7 @@ class _BuildContext:
         field_handles = []
         field_data_keys: list[tuple[str, str | None]] = []
 
-        for field in dataclasses.fields(origin):
+        for field in dataclasses.fields(origin):  # ty: ignore[invalid-argument-type]
             field_type = type_hints[field.name]
             default_value = field.default if field.default is not dataclasses.MISSING else dataclasses.MISSING
             default_factory = field.default_factory if field.default_factory is not dataclasses.MISSING else None
@@ -1100,7 +1100,7 @@ def load[T](
     validate_decimal_places(decimal_places)
 
     container = _get_container(cls, naming_case, NoneValueHandling.IGNORE, decimal_places)
-    return container.load(data)  # type: ignore[return-value]
+    return container.load(data)
 
 
 SchemaKey = tuple[Any, bool, NamingCase | None, NoneValueHandling | None, int | None]
@@ -1176,7 +1176,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
 
 else:
 
-    def schema(  # type: ignore[no-redef]
+    def schema(
         cls: type,
         /,
         *,
@@ -1216,6 +1216,6 @@ else:
             {"__module__": f"{__package__}.auto_generated", "__slots__": (), "load": load, "dump": dump},
         )
 
-        new_schema = nuked_schema_cls(strict=True, many=many)  # type: ignore[call-arg]
+        new_schema = nuked_schema_cls(strict=True, many=many)
         _nuked_schemas[key] = new_schema
         return new_schema

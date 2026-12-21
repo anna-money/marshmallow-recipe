@@ -109,10 +109,10 @@ class TestIntDump:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(ValueOf[int](**{"value": "not an int"}), id="string"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[int](**{"value": True}), id="bool"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[int](**{"value": 3.14}), id="float"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[int](**{"value": [1, 2, 3]}), id="list"),  # type: ignore[arg-type]
+            pytest.param(ValueOf[int](**{"value": "not an int"}), id="string"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[int](**{"value": True}), id="bool"),
+            pytest.param(ValueOf[int](**{"value": 3.14}), id="float"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[int](**{"value": [1, 2, 3]}), id="list"),  # ty: ignore[invalid-argument-type]
         ],
     )
     def test_invalid_type(self, impl: Serializer, obj: ValueOf[int]) -> None:
@@ -122,7 +122,7 @@ class TestIntDump:
             assert exc.value.messages == {"value": ["Not a valid integer."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithIntInvalidError(**{"value": "not an int"})  # type: ignore[arg-type]
+        obj = WithIntInvalidError(**{"value": "not an int"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithIntInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -532,17 +532,17 @@ class TestIntMetaValidation:
     @pytest.mark.parametrize("bound_name", ["gt", "gte", "lt", "lte"])
     def test_bool_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(TypeError, match=f"{bound_name} must be int, got bool"):
-            mr.int_meta(**{bound_name: True})  # type: ignore[reportArgumentType]
+            mr.int_meta(**{bound_name: True})  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("bound_name", ["gt", "gte", "lt", "lte"])
     def test_float_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(TypeError, match=f"{bound_name} must be int, got float"):
-            mr.int_meta(**{bound_name: 1.5})  # type: ignore[reportArgumentType]
+            mr.int_meta(**{bound_name: 1.5})  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("bound_name", ["gt", "gte", "lt", "lte"])
     def test_str_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(TypeError, match=f"{bound_name} must be int, got str"):
-            mr.int_meta(**{bound_name: "1"})  # type: ignore[reportArgumentType]
+            mr.int_meta(**{bound_name: "1"})  # ty: ignore[invalid-argument-type]
 
     def test_gt_and_gte_mutually_exclusive(self) -> None:
         with pytest.raises(ValueError, match="gt and gte are mutually exclusive"):
@@ -566,7 +566,7 @@ class TestIntMetaValidation:
     )
     def test_invalid_range(self, kwargs: dict[str, int], match: str) -> None:
         with pytest.raises(ValueError, match=match):
-            mr.int_meta(**kwargs)  # type: ignore[reportArgumentType]
+            mr.int_meta(**kwargs)  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize(
         "kwargs",
@@ -579,4 +579,4 @@ class TestIntMetaValidation:
         ],
     )
     def test_valid_range(self, kwargs: dict[str, int]) -> None:
-        mr.int_meta(**kwargs)  # type: ignore[reportArgumentType]
+        mr.int_meta(**kwargs)  # ty: ignore[invalid-argument-type]

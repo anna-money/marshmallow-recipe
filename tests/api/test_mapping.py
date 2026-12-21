@@ -191,7 +191,7 @@ class TestMappingDump:
         assert result == b'{"items":{"a":1,"b":"va"}}'
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithMappingInvalidError(**{"data": "not a mapping"})  # type: ignore[arg-type]
+        obj = WithMappingInvalidError(**{"data": "not a mapping"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithMappingInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

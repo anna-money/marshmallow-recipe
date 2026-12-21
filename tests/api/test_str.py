@@ -128,8 +128,8 @@ class TestStrDump:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(ValueOf[str](**{"value": 123}), id="int"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[str](**{"value": ["a", "b"]}), id="list"),  # type: ignore[arg-type]
+            pytest.param(ValueOf[str](**{"value": 123}), id="int"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[str](**{"value": ["a", "b"]}), id="list"),  # ty: ignore[invalid-argument-type]
         ],
     )
     def test_invalid_type(self, impl: Serializer, obj: ValueOf[str]) -> None:
@@ -139,7 +139,7 @@ class TestStrDump:
             assert exc.value.messages == {"value": ["Not a valid string."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithStrInvalidError(**{"value": 123})  # type: ignore[arg-type]
+        obj = WithStrInvalidError(**{"value": 123})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithStrInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -432,22 +432,22 @@ class TestStrMetaValidation:
     @pytest.mark.parametrize("bound_name", ["min_length", "max_length"])
     def test_bool_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(TypeError, match=f"{bound_name} must be int, got bool"):
-            mr.str_meta(**{bound_name: True})  # type: ignore[reportArgumentType]
+            mr.str_meta(**{bound_name: True})  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("bound_name", ["min_length", "max_length"])
     def test_float_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(TypeError, match=f"{bound_name} must be int, got float"):
-            mr.str_meta(**{bound_name: 1.5})  # type: ignore[reportArgumentType]
+            mr.str_meta(**{bound_name: 1.5})  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("bound_name", ["min_length", "max_length"])
     def test_str_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(TypeError, match=f"{bound_name} must be int, got str"):
-            mr.str_meta(**{bound_name: "1"})  # type: ignore[reportArgumentType]
+            mr.str_meta(**{bound_name: "1"})  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("bound_name", ["min_length", "max_length"])
     def test_negative_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(ValueError, match=f"{bound_name} must be a non-negative integer, got -1"):
-            mr.str_meta(**{bound_name: -1})  # type: ignore[reportArgumentType]
+            mr.str_meta(**{bound_name: -1})  # ty: ignore[invalid-argument-type]
 
     def test_min_greater_than_max_raises(self) -> None:
         with pytest.raises(ValueError, match="min_length 5 must be less than or equal to max_length 3"):
@@ -463,4 +463,4 @@ class TestStrMetaValidation:
         ],
     )
     def test_valid_bounds(self, kwargs: dict[str, int]) -> None:
-        mr.str_meta(**kwargs)  # type: ignore[reportArgumentType]
+        mr.str_meta(**kwargs)  # ty: ignore[invalid-argument-type]

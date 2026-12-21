@@ -303,7 +303,7 @@ class NukedSchemaSerializer(Serializer):
         if _MARSHMALLOW_VERSION_MAJOR >= 3:
             return dumped
         assert isinstance(dumped, marshmallow.MarshalResult)
-        return dumped.data  # type: ignore
+        return dumped.data
 
     def dump[T](
         self,
@@ -322,7 +322,7 @@ class NukedSchemaSerializer(Serializer):
         else:
             dumped = s.dump(obj)
             assert isinstance(dumped, marshmallow.MarshalResult)
-            result = dumped.data  # type: ignore
+            result = dumped.data
 
         _assert_json_object(result)
         return json.dumps(result, separators=(",", ":")).encode(encoding)
@@ -348,7 +348,7 @@ class NukedSchemaSerializer(Serializer):
         else:
             dumped = s.dump(obj)
             assert isinstance(dumped, marshmallow.MarshalResult)
-            result = dumped.data  # type: ignore
+            result = dumped.data
 
         _assert_json_object(result)
         return json.dumps(result, separators=(",", ":")).encode(encoding)
@@ -368,8 +368,8 @@ class NukedSchemaSerializer(Serializer):
         else:
             dumped = schema.load(data_json)
             assert isinstance(dumped, marshmallow.UnmarshalResult)
-            result = dumped.data  # type: ignore
-        return result  # type: ignore[return-value]
+            result = dumped.data
+        return result
 
     def load_many[T](
         self,
@@ -386,8 +386,8 @@ class NukedSchemaSerializer(Serializer):
         else:
             dumped = schema.load(data_json)
             assert isinstance(dumped, marshmallow.UnmarshalResult)
-            result = dumped.data  # type: ignore
-        return result  # type: ignore[return-value]
+            result = dumped.data
+        return result
 
 
 @pytest.fixture(
@@ -598,8 +598,8 @@ class GenericWithIterable[TItem]:
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class GenericWithFieldOverride[TValue, TItem](GenericWithIterable[TItem]):
-    value: TValue  # type: ignore[assignment]
-    iterable: set[TItem]  # type: ignore[assignment]
+    value: TValue  # ty: ignore[incompatible-attribute-override]
+    iterable: set[TItem]  # ty: ignore[incompatible-attribute-override]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

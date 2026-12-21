@@ -24,13 +24,13 @@ lint: deps
 ifeq ($(MODE), ci)
 	@uv run $(UV_EXTRA_ARGS) ruff format python/marshmallow_recipe tests --check
 	@uv run $(UV_EXTRA_ARGS) ruff check python/marshmallow_recipe tests
-	@uv run $(UV_EXTRA_ARGS) pyright
+	@uv run $(UV_EXTRA_ARGS) ty check
 	@cargo fmt --check
 	@cargo clippy
 else
 	@uv run $(UV_EXTRA_ARGS) ruff format python/marshmallow_recipe tests
 	@uv run $(UV_EXTRA_ARGS) ruff check python/marshmallow_recipe tests --fix
-	@uv run $(UV_EXTRA_ARGS) pyright
+	@uv run $(UV_EXTRA_ARGS) ty check
 	@cargo fmt
 	@cargo clippy
 endif

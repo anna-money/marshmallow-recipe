@@ -268,7 +268,7 @@ def _get_field_for(
             )
         return with_type_checks_on_serialize(
             nested_field(nested_schema, required=required, allow_none=allow_none, **metadata),
-            type_guards=unsubscripted_type,  # type: ignore
+            type_guards=unsubscripted_type,  # ty: ignore[invalid-argument-type]
         )
 
     if (origin := get_origin(t)) is not None:
@@ -445,7 +445,7 @@ def _get_field_for(
             return literal_field(values=arguments, required=required, allow_none=allow_none, **metadata)
 
     if t in _SIMPLE_TYPE_FIELD_FACTORIES:
-        field_factory = _SIMPLE_TYPE_FIELD_FACTORIES[t]
+        field_factory = _SIMPLE_TYPE_FIELD_FACTORIES[t]  # ty: ignore[invalid-argument-type]
         field_kwargs: dict[str, Any] = dict(required=required, allow_none=allow_none, as_string=as_string, **metadata)
 
         if t is decimal.Decimal and field_decimal_places is not MISSING:
@@ -456,7 +456,7 @@ def _get_field_for(
             return with_type_checks_on_serialize(field, type_guards=(float, int), type_guards_to_exclude=bool)
         if t is int:
             return with_type_checks_on_serialize(field, type_guards=int, type_guards_to_exclude=bool)
-        return with_type_checks_on_serialize(field, type_guards=t)
+        return with_type_checks_on_serialize(field, type_guards=t)  # ty: ignore[invalid-argument-type]
 
     raise ValueError(f"Unsupported {t=}")
 
@@ -485,12 +485,12 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
 
     def _get_base_schema(cls: type, none_value_handling: NoneValueHandling) -> type[m.Schema]:
         class _Schema(m.Schema):
-            class Meta:  # type: ignore
-                unknown = m.EXCLUDE  # type: ignore
+            class Meta:  # ty: ignore[incompatible-attribute-override]
+                unknown = m.EXCLUDE
 
             @property
             def set_class(self) -> type:
-                return m.schema.OrderedSet  # type: ignore
+                return m.schema.OrderedSet
 
             @m.post_dump
             def remove_none_values(self, data: dict[str, Any], **_: Any) -> dict[str, Any]:
@@ -514,31 +514,32 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
 else:
 
     def _get_base_schema(cls: type, none_value_handling: NoneValueHandling) -> type[m.Schema]:
-        class _Schema(m.Schema):  # type: ignore
+        class _Schema(m.Schema):
             @property
             def set_class(self) -> type:
-                return m.schema.OrderedSet  # type: ignore
+                return m.schema.OrderedSet
 
-            @m.post_dump  # type: ignore
+            @m.post_dump
             def remove_none_values(self, data: dict[str, Any]) -> dict[str, Any]:
                 if none_value_handling == NoneValueHandling.IGNORE:
                     return {key: value for key, value in data.items() if value is not None}
                 return data
 
-            @m.post_load  # type: ignore
+            @m.post_load
             def post_load(self, data: dict[str, Any]) -> Any:
                 return cls(**data)
 
-            @m.pre_load  # type: ignore
+            @m.pre_load
             def pre_load(self, data: dict[str, Any]) -> Any:
-                if not isinstance(data, dict):  # type: ignore
+                if not isinstance(data, dict):
                     return data
                 # Run user-defined pre_load hooks first to allow field name normalization
                 result = data
                 for pre_load in get_pre_loads(cls):
                     result = pre_load(result)
                 # Exclude unknown fields to prevent possible value overlapping
-                known_fields = {field.load_from or field.name for field in self.fields.values()}  # type: ignore
+                # ty: ignore[missing-attribute]
+                known_fields = {field.load_from or field.name for field in self.fields.values()}
                 return {key: value for key, value in result.items() if key in known_fields}
 
         return _Schema
@@ -546,7 +547,7 @@ else:
 
 def _get_field_default(field: dataclasses.Field) -> Any:
     default_factory = field.default_factory
-    if default_factory is not dataclasses.MISSING:  # type: ignore
+    if default_factory is not dataclasses.MISSING:
         return default_factory
     return field.default
 
@@ -573,6 +574,6 @@ _SIMPLE_TYPE_FIELD_FACTORIES: dict[type, _FieldFactory] = {
 
 def _try_get_underlying_types_from_union(t: TypeLike) -> tuple[TypeLike, ...] | None:
     # to support Union[int, None] and int | None
-    if get_origin(t) is not Union and not isinstance(t, types.UnionType):  # type: ignore
+    if get_origin(t) is not Union and not isinstance(t, types.UnionType):
         return None
     return get_args(t)

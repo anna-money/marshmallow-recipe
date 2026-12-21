@@ -203,21 +203,21 @@ class TestEnumDumpInvalidType:
     """Test that invalid types in enum fields raise ValidationError on dump."""
 
     def test_str_enum_with_string(self, impl: Serializer) -> None:
-        obj = ValueOf[Status](value="active")  # type: ignore[arg-type]
+        obj = ValueOf[Status](value="active")  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError):
             impl.dump(ValueOf[Status], obj)
 
     def test_str_enum_with_int(self, impl: Serializer) -> None:
-        obj = ValueOf[Status](value=1)  # type: ignore[arg-type]
+        obj = ValueOf[Status](value=1)  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError):
             impl.dump(ValueOf[Status], obj)
 
     def test_int_enum_with_int(self, impl: Serializer) -> None:
-        obj = ValueOf[Priority](value=1)  # type: ignore[arg-type]
+        obj = ValueOf[Priority](value=1)  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError):
             impl.dump(ValueOf[Priority], obj)
 
     def test_int_enum_with_string(self, impl: Serializer) -> None:
-        obj = ValueOf[Priority](value="high")  # type: ignore[arg-type]
+        obj = ValueOf[Priority](value="high")  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError):
             impl.dump(ValueOf[Priority], obj)

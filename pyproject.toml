@@ -36,12 +36,12 @@ Homepage = "https://github.com/anna-money/marshmallow-recipe"
 dev = [
     "pytest==8.3.5",
     "ruff==0.8.4",
-    "pyright==1.1.407",
     "setuptools",
     "maturin>=1.9,<2.0",
     "pyperf>=2.7",
     "webargs>=6",
     "multidict>=6",
+    "ty==1.5.0",
 ]
 
 [tool.maturin]
@@ -65,7 +65,7 @@ exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["SIM","C4", "ANN", "N", "LOG", "G", "F", "E", "W", "Q", "I", "UP", "T20", "COM", "RSE", "RET", "ISC", "ASYNC", "SLOT", "RUF"]
+select = ["SIM","C4", "ANN", "N", "LOG", "G", "F", "E", "W", "Q", "I", "UP", "T20", "COM", "RSE", "RET", "ISC", "ASYNC", "SLOT", "RUF", "SLF"]
 ignore = ["COM812", "ISC001", "ASYNC109", "RUF018", "ANN401", "ANN204", "E501"]
 
 [tool.ruff.lint.per-file-ignores]
@@ -83,22 +83,17 @@ known-first-party = ["marshmallow_recipe"]
 norecursedirs = [".git", ".venv", "benchmarks"]
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
 
-[tool.pyright]
-include = ["python/marshmallow_recipe/", "tests/"]
-pythonVersion = "3.12"
-pythonPlatform = "All"
-stubPath = ""
-typeCheckingMode = "strict"
-useLibraryCodeForTypes = true
-reportPrivateImportUsage = false
-reportMissingTypeStubs = false
-reportUnknownVariableType = false
-reportUnknownMemberType = false
-reportUnknownLambdaType = false
-reportUnknownArgumentType = false
-reportUnknownParameterType = false
-reportUntypedFunctionDecorator = false
-reportUnusedImport = false
-reportMissingTypeArgument = false
-reportImportCycles = false
-reportDeprecated = false
+[tool.ty.environment]
+python-version = "3.12"
+python-platform = "all"
+
+[tool.ty.src]
+include = ["python/marshmallow_recipe", "tests"]
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+non-exhaustive-match = "error"
+possibly-unresolved-reference = "error"

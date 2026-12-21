@@ -104,11 +104,11 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
                 naming_case=naming_case,
                 none_value_handling=none_value_handling,
                 decimal_places=decimal_places,
-            )  # type: ignore
+            )
         schema = schema_v3(
             unwrapped, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
         )
-        return schema.load(data)  # type: ignore
+        return schema.load(data)
 
     def _load_union_v3(
         union_type: Any,
@@ -131,7 +131,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
                 )
             except (m.ValidationError, ValueError) as e:
                 last_error = e
-        raise last_error  # type: ignore
+        raise last_error  # ty: ignore[invalid-raise]
 
     load = load_v3
 
@@ -178,7 +178,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
                     decimal_places=decimal_places,
                 )
                 for item in data
-            ]  # type: ignore
+            ]
         schema = schema_v3(
             unwrapped,
             many=True,
@@ -186,7 +186,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
             none_value_handling=none_value_handling,
             decimal_places=decimal_places,
         )
-        return schema.load(data)  # type: ignore
+        return schema.load(data)
 
     load_many = load_many_v3
 
@@ -206,7 +206,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
             none_value_handling=none_value_handling,
             decimal_places=decimal_places,
         )
-        dumped: dict[str, Any] = data_schema.dump(data)  # type: ignore
+        dumped: dict[str, Any] = data_schema.dump(data)
         if errors := data_schema.validate(dumped):
             raise m.ValidationError(errors)
         return dumped
@@ -244,7 +244,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
             none_value_handling=none_value_handling,
             decimal_places=decimal_places,
         )
-        dumped: list[dict[str, Any]] = data_schema.dump(data)  # type: ignore
+        dumped: list[dict[str, Any]] = data_schema.dump(data)
         if errors := data_schema.validate(dumped):
             raise m.ValidationError(errors)
         return dumped
@@ -270,7 +270,7 @@ else:
         new_schema_cls = bake_schema(
             cls, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
         )
-        new_schema = new_schema_cls(strict=True, many=many)  # type: ignore
+        new_schema = new_schema_cls(strict=True, many=many)  # ty: ignore[unknown-argument]
         _schemas[key] = new_schema
         return new_schema
 
@@ -300,12 +300,12 @@ else:
                 naming_case=naming_case,
                 none_value_handling=none_value_handling,
                 decimal_places=decimal_places,
-            )  # type: ignore
+            )
         schema = schema_v2(
             unwrapped, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
         )
-        loaded, _ = schema.load(data)  # type: ignore
-        return loaded  # type: ignore[return-value]
+        loaded, _ = schema.load(data)
+        return loaded
 
     def _load_union_v2(
         union_type: Any,
@@ -328,7 +328,7 @@ else:
                 )
             except (m.ValidationError, ValueError) as e:
                 last_error = e
-        raise last_error  # type: ignore
+        raise last_error  # ty: ignore[invalid-raise]
 
     load = load_v2
 
@@ -359,7 +359,7 @@ else:
                     decimal_places=decimal_places,
                 )
                 for item in data
-            ]  # type: ignore
+            ]
         schema = schema_v2(
             unwrapped,
             many=True,
@@ -367,8 +367,8 @@ else:
             none_value_handling=none_value_handling,
             decimal_places=decimal_places,
         )
-        loaded, _ = schema.load(data)  # type: ignore
-        return loaded  # type: ignore[return-value]
+        loaded, _ = schema.load(data)
+        return loaded
 
     load_many = load_many_v2
 
@@ -393,7 +393,7 @@ else:
             raise m.ValidationError(errors)
         if errors := data_schema.validate(dumped):
             raise m.ValidationError(errors)
-        return dumped  # type: ignore
+        return dumped
 
     dump_impl = dump_v2
 
@@ -433,7 +433,7 @@ else:
             raise m.ValidationError(errors)
         if errors := data_schema.validate(dumped):
             raise m.ValidationError(errors)
-        return dumped  # type: ignore
+        return dumped
 
     dump_many_impl = dump_many_v2
 
