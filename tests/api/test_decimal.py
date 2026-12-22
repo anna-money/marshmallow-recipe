@@ -269,9 +269,9 @@ class TestDecimalDump:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(WithDecimal(**{"value": "123.45"}), id="string"),  # type: ignore[arg-type]
-            pytest.param(WithDecimal(**{"value": 123}), id="int"),  # type: ignore[arg-type]
-            pytest.param(WithDecimal(**{"value": 123.45}), id="float"),  # type: ignore[arg-type]
+            pytest.param(WithDecimal(**{"value": "123.45"}), id="string"),  # ty: ignore[invalid-argument-type]
+            pytest.param(WithDecimal(**{"value": 123}), id="int"),  # ty: ignore[invalid-argument-type]
+            pytest.param(WithDecimal(**{"value": 123.45}), id="float"),  # ty: ignore[invalid-argument-type]
         ],
     )
     def test_invalid_type(self, impl: Serializer, obj: WithDecimal) -> None:
@@ -281,7 +281,7 @@ class TestDecimalDump:
             assert exc.value.messages == {"value": ["Not a valid number."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithDecimalInvalidError(**{"value": "123.45"})  # type: ignore[arg-type]
+        obj = WithDecimalInvalidError(**{"value": "123.45"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithDecimalInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -1207,7 +1207,7 @@ class TestDecimalPlacesValidation:
 
     def test_dump_many_negative_raises(self, impl: Serializer) -> None:
         if not impl.supports_many:
-            pytest.skip("many not supported")
+            pytest.skip("many not supported")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
         with pytest.raises(ValueError, match="decimal_places must be None or a non-negative integer"):
             impl.dump_many(WithDecimal, [WithDecimal(value=decimal.Decimal("1.23"))], decimal_places=-1)
 
@@ -1217,7 +1217,7 @@ class TestDecimalPlacesValidation:
 
     def test_load_many_negative_raises(self, impl: Serializer) -> None:
         if not impl.supports_many:
-            pytest.skip("many not supported")
+            pytest.skip("many not supported")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
         with pytest.raises(ValueError, match="decimal_places must be None or a non-negative integer"):
             impl.load_many(WithDecimal, b'[{"value": "1.23"}]', decimal_places=-1)
 
@@ -1275,12 +1275,12 @@ class TestDecimalMetadata:
     @pytest.mark.parametrize("bound_name", ["gt", "gte", "lt", "lte"])
     def test_bool_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(TypeError, match=f"{bound_name} must be Decimal or int, got bool"):
-            mr.decimal_meta(**{bound_name: True})  # type: ignore[reportArgumentType]
+            mr.decimal_meta(**{bound_name: True})  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("bound_name", ["gt", "gte", "lt", "lte"])
     def test_str_bound_raises(self, bound_name: str) -> None:
         with pytest.raises(TypeError, match=f"{bound_name} must be Decimal or int, got str"):
-            mr.decimal_meta(**{bound_name: "1"})  # type: ignore[reportArgumentType]
+            mr.decimal_meta(**{bound_name: "1"})  # ty: ignore[invalid-argument-type]
 
     def test_gt_and_gte_mutually_exclusive(self) -> None:
         with pytest.raises(ValueError, match="gt and gte are mutually exclusive"):
@@ -1304,7 +1304,7 @@ class TestDecimalMetadata:
     )
     def test_invalid_range(self, kwargs: dict[str, int], match: str) -> None:
         with pytest.raises(ValueError, match=match):
-            mr.decimal_meta(**kwargs)  # type: ignore[reportArgumentType]
+            mr.decimal_meta(**kwargs)  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize(
         "kwargs",
@@ -1317,7 +1317,7 @@ class TestDecimalMetadata:
         ],
     )
     def test_valid_range(self, kwargs: dict[str, int]) -> None:
-        mr.decimal_meta(**kwargs)  # type: ignore[reportArgumentType]
+        mr.decimal_meta(**kwargs)  # ty: ignore[invalid-argument-type]
 
 
 class TestDecimalPlacesNoneDump:

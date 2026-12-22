@@ -91,14 +91,14 @@ class TestStrLiteralDump:
         assert result == b'{"value":"b"}'
 
     def test_invalid_type(self, impl: Serializer) -> None:
-        obj = WithStrLiteral(**{"value": 123})  # type: ignore[arg-type]
+        obj = WithStrLiteral(**{"value": 123})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithStrLiteral, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"value": ["Not a valid value. Allowed values: ['a', 'b', 'c']"]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithStrLiteralInvalidError(**{"value": 123})  # type: ignore[arg-type]
+        obj = WithStrLiteralInvalidError(**{"value": 123})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithStrLiteralInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -142,21 +142,21 @@ class TestIntLiteralDump:
         assert result == b'{"value":2}'
 
     def test_invalid_type(self, impl: Serializer) -> None:
-        obj = WithIntLiteral(**{"value": "not an int"})  # type: ignore[arg-type]
+        obj = WithIntLiteral(**{"value": "not an int"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithIntLiteral, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"value": ["Not a valid value. Allowed values: [1, 2, 3]"]}
 
     def test_invalid_type_bool(self, impl: Serializer) -> None:
-        obj = WithIntLiteral(**{"value": True})  # type: ignore[arg-type]
+        obj = WithIntLiteral(**{"value": True})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithIntLiteral, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"value": ["Not a valid value. Allowed values: [1, 2, 3]"]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithIntLiteralInvalidError(**{"value": "not an int"})  # type: ignore[arg-type]
+        obj = WithIntLiteralInvalidError(**{"value": "not an int"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithIntLiteralInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -205,14 +205,14 @@ class TestBoolLiteralDump:
         assert result == b'{"value":false}'
 
     def test_invalid_type(self, impl: Serializer) -> None:
-        obj = WithBoolLiteral(**{"value": 1})  # type: ignore[arg-type]
+        obj = WithBoolLiteral(**{"value": 1})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithBoolLiteral, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"value": ["Not a valid value. Allowed values: [True, False]"]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithBoolLiteralInvalidError(**{"value": 1})  # type: ignore[arg-type]
+        obj = WithBoolLiteralInvalidError(**{"value": 1})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithBoolLiteralInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -583,21 +583,21 @@ class TestStrEnumLiteralDump:
         assert result == b'{"value":"CAT"}'
 
     def test_subset_violation(self, impl: Serializer) -> None:
-        obj = WithStrEnumLiteralSingle(**{"value": StrDiscriminator.CAT})  # type: ignore[arg-type]
+        obj = WithStrEnumLiteralSingle(**{"value": StrDiscriminator.CAT})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithStrEnumLiteralSingle, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"value": ["Not a valid value. Allowed values: ['DOG']"]}
 
     def test_invalid_type(self, impl: Serializer) -> None:
-        obj = WithStrEnumLiteral(**{"value": "DOG"})  # type: ignore[arg-type]
+        obj = WithStrEnumLiteral(**{"value": "DOG"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithStrEnumLiteral, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"value": ["Not a valid value. Allowed values: ['DOG', 'CAT']"]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithStrEnumLiteralInvalidError(**{"value": StrDiscriminator.BIRD})  # type: ignore[arg-type]
+        obj = WithStrEnumLiteralInvalidError(**{"value": StrDiscriminator.BIRD})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithStrEnumLiteralInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:
@@ -746,21 +746,21 @@ class TestIntEnumLiteralDump:
         assert result == b'{"value":2}'
 
     def test_subset_violation(self, impl: Serializer) -> None:
-        obj = WithIntEnumLiteralSingle(**{"value": IntDiscriminator.TWO})  # type: ignore[arg-type]
+        obj = WithIntEnumLiteralSingle(**{"value": IntDiscriminator.TWO})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithIntEnumLiteralSingle, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"value": ["Not a valid value. Allowed values: [1]"]}
 
     def test_invalid_type(self, impl: Serializer) -> None:
-        obj = WithIntEnumLiteral(**{"value": 1})  # type: ignore[arg-type]
+        obj = WithIntEnumLiteral(**{"value": 1})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithIntEnumLiteral, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"value": ["Not a valid value. Allowed values: [1, 2]"]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithIntEnumLiteralInvalidError(**{"value": IntDiscriminator.THREE})  # type: ignore[arg-type]
+        obj = WithIntEnumLiteralInvalidError(**{"value": IntDiscriminator.THREE})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithIntEnumLiteralInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

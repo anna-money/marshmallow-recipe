@@ -1,5 +1,4 @@
 import dataclasses
-import types
 from collections.abc import Iterable
 from contextlib import nullcontext as does_not_raise
 from typing import Annotated, Any, ContextManager, Generic, TypeVar, Union
@@ -8,6 +7,7 @@ from unittest.mock import ANY
 import pytest
 
 from marshmallow_recipe.generics import (
+    TypeVarMap,
     build_subscripted_type,
     extract_type,
     get_class_type_var_map,
@@ -238,7 +238,7 @@ def test_get_class_type_var_map_with_incompatible_inheritance() -> None:
         pass
 
     @dataclasses.dataclass()
-    class Ccc(Bbb, Aaa[str]):  # type: ignore
+    class Ccc(Bbb, Aaa[str]):  # ty: ignore[invalid-generic-class]
         pass
 
     with pytest.raises(ValueError, match="Incompatible Base class") as e:
@@ -305,35 +305,29 @@ TStr = TypeVar("TStr")
 TList = TypeVar("TList")
 TDictIntTStr = TypeVar("TDictIntTStr")
 
-GENERIC_MAP: dict[TypeVar, type[Any] | types.UnionType] = {
-    TInt: int,
-    TIntNone: int | None,
-    TStr: str,
-    TList: list,
-    TDictIntTStr: dict[int, TStr],  # type: ignore
-}
+GENERIC_MAP: TypeVarMap = {TInt: int, TIntNone: int | None, TStr: str, TList: list, TDictIntTStr: dict[int, TStr]}
 
 
 @pytest.mark.parametrize(
     "t, expected",
     [
         (TIntNone, int | None),
-        (list[TInt], list[int]),  # type: ignore
-        (list[TIntNone], list[int | None]),  # type: ignore
-        (list[TStr], list[str]),  # type: ignore
-        (dict[TStr, TInt], dict[str, int]),  # type: ignore
-        (dict[TStr, list[TInt]], dict[str, list[int]]),  # type: ignore
+        (list[TInt], list[int]),
+        (list[TIntNone], list[int | None]),
+        (list[TStr], list[str]),
+        (dict[TStr, TInt], dict[str, int]),
+        (dict[TStr, list[TInt]], dict[str, list[int]]),
         (TInt | None, int | None),
         (bool | None, bool | None),
-        (Union[TInt, float, bool, TStr], int | float | bool | str),  # type: ignore
+        (Union[TInt, float, bool, TStr], int | float | bool | str),
         (TInt | float | bool | TStr, int | float | bool | str),
-        (list[TInt | None], list[int | None]),  # type: ignore
-        (list[TList], list[list[Any]]),  # type: ignore
-        (dict[TInt, TDictIntTStr], dict[int, dict[int, str]]),  # type: ignore
-        (Annotated[TStr, "qwe", 123, None], Annotated[str, "qwe", 123, None]),  # type: ignore
-        (Annotated[list[TStr], "qwe", 123, None], Annotated[list[str], "qwe", 123, None]),  # type: ignore
-        (list[Annotated[list[TInt], "asd", "zxc"]], list[Annotated[list[int], "asd", "zxc"]]),  # type: ignore
-        (Xxx[list[TInt], Zzz[TStr]], Xxx[list[int], Zzz[str]]),  # type: ignore
+        (list[TInt | None], list[int | None]),
+        (list[TList], list[list[Any]]),
+        (dict[TInt, TDictIntTStr], dict[int, dict[int, str]]),
+        (Annotated[TStr, "qwe", 123, None], Annotated[str, "qwe", 123, None]),
+        (Annotated[list[TStr], "qwe", 123, None], Annotated[list[str], "qwe", 123, None]),
+        (list[Annotated[list[TInt], "asd", "zxc"]], list[Annotated[list[int], "asd", "zxc"]]),
+        (Xxx[list[TInt], Zzz[TStr]], Xxx[list[int], Zzz[str]]),
     ],
 )
 def test_build_subscripted_type(t: type, expected: type) -> None:

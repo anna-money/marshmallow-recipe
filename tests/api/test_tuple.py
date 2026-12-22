@@ -147,14 +147,14 @@ class TestTupleDump:
         ],
     )
     def test_invalid_type(self, impl: Serializer, value: object) -> None:
-        obj = TupleOf[int](**{"items": value})  # type: ignore[arg-type]
+        obj = TupleOf[int](**{"items": value})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(TupleOf[int], obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == {"items": ["Not a valid tuple."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithTupleInvalidError(**{"items": "not a tuple"})  # type: ignore[arg-type]
+        obj = WithTupleInvalidError(**{"items": "not a tuple"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithTupleInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

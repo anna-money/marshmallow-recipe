@@ -81,12 +81,13 @@ class TestBytesDump:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(ValueOf[bytes](**{"value": 12345}), id="int"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[bytes](**{"value": True}), id="bool"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[bytes](**{"value": "not-bytes"}), id="string"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[bytes](**{"value": [1, 2, 3]}), id="list"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[bytes](**{"value": {"a": 1}}), id="dict"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[bytes](**{"value": bytearray(b"\x00")}), id="bytearray"),  # type: ignore[arg-type]
+            pytest.param(ValueOf[bytes](**{"value": 12345}), id="int"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[bytes](**{"value": True}), id="bool"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[bytes](**{"value": "not-bytes"}), id="string"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[bytes](**{"value": [1, 2, 3]}), id="list"),  # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[bytes](**{"value": {"a": 1}}), id="dict"),  # ty: ignore[invalid-argument-type]
+            # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[bytes](**{"value": bytearray(b"\x00")}), id="bytearray"),
         ],
     )
     def test_invalid_type(self, impl: Serializer, obj: ValueOf[bytes]) -> None:
@@ -96,7 +97,7 @@ class TestBytesDump:
             assert exc.value.messages == {"value": ["Not valid base64-encoded bytes."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithBytesInvalidError(**{"value": 12345})  # type: ignore[arg-type]
+        obj = WithBytesInvalidError(**{"value": 12345})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithBytesInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

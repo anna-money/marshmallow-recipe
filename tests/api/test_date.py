@@ -75,8 +75,9 @@ class TestDateDump:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(ValueOf[datetime.date](**{"value": "2024-01-01"}), id="string"),  # type: ignore[arg-type]
-            pytest.param(ValueOf[datetime.date](**{"value": 123}), id="int"),  # type: ignore[arg-type]
+            # ty: ignore[invalid-argument-type]
+            pytest.param(ValueOf[datetime.date](**{"value": "2024-01-01"}), id="string"),
+            pytest.param(ValueOf[datetime.date](**{"value": 123}), id="int"),  # ty: ignore[invalid-argument-type]
         ],
     )
     def test_dump_invalid_type(self, impl: Serializer, obj: ValueOf[datetime.date]) -> None:
@@ -86,7 +87,7 @@ class TestDateDump:
             assert exc.value.messages == {"value": ["Not a valid date."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithDateInvalidError(**{"value": "2024-01-01"})  # type: ignore[arg-type]
+        obj = WithDateInvalidError(**{"value": "2024-01-01"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithDateInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

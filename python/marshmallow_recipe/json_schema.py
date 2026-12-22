@@ -103,7 +103,7 @@ def __get_type_name(cls: type) -> str:
 
 
 def __has_default(field: dataclasses.Field) -> bool:
-    return field.default is not dataclasses.MISSING or field.default_factory is not dataclasses.MISSING  # type: ignore
+    return field.default is not dataclasses.MISSING or field.default_factory is not dataclasses.MISSING
 
 
 def __get_default_value(field: dataclasses.Field) -> Any:
@@ -187,7 +187,7 @@ def __generate_dataclass_schema(
     properties: dict[str, Any] = {}
     required: list[str] = []
 
-    for field in dataclasses.fields(origin):
+    for field in dataclasses.fields(origin):  # ty: ignore[invalid-argument-type]
         if not field.init:
             continue
 

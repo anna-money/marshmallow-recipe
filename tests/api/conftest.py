@@ -100,10 +100,6 @@ class Serializer(abc.ABC):
     def supports_proper_validation_errors_on_dump(self) -> bool:
         return True
 
-    @property
-    def supports_dump_without_cls(self) -> bool:
-        return False
-
     @abc.abstractmethod
     def dump_raw[T](self, cls: type[T], obj: T) -> Any:
         """Dump without JSON encoding, so keys ``json.dumps`` would coerce stay observable."""
@@ -124,16 +120,6 @@ class Serializer(abc.ABC):
         self,
         cls: type[T],
         obj: list[T],
-        naming_case: mr.NamingCase | None = None,
-        none_value_handling: mr.NoneValueHandling | None = None,
-        decimal_places: int | None = mr.MISSING,
-        encoding: str = "utf-8",
-    ) -> bytes:
-        raise NotImplementedError
-
-    def dump_without_cls(
-        self,
-        obj: Any,
         naming_case: mr.NamingCase | None = None,
         none_value_handling: mr.NoneValueHandling | None = None,
         decimal_places: int | None = mr.MISSING,
@@ -177,10 +163,6 @@ class MarshmallowSerializer(Serializer):
     def dump_raw[T](self, cls: type[T], obj: T) -> Any:
         return mr.dump(cls, obj)
 
-    @property
-    def supports_dump_without_cls(self) -> bool:
-        return True
-
     def dump[T](
         self,
         cls: type[T],
@@ -192,20 +174,6 @@ class MarshmallowSerializer(Serializer):
     ) -> bytes:
         result = mr.dump(
             cls, obj, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
-        )
-        _assert_json_object(result)
-        return json.dumps(result, separators=(",", ":")).encode(encoding)
-
-    def dump_without_cls(
-        self,
-        obj: Any,
-        naming_case: mr.NamingCase | None = None,
-        none_value_handling: mr.NoneValueHandling | None = None,
-        decimal_places: int | None = mr.MISSING,
-        encoding: str = "utf-8",
-    ) -> bytes:
-        result = mr.dump(
-            obj, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
         )
         _assert_json_object(result)
         return json.dumps(result, separators=(",", ":")).encode(encoding)
@@ -258,10 +226,6 @@ class NukedSerializer(Serializer):
     def dump_raw[T](self, cls: type[T], obj: T) -> Any:
         return mr.nuked.dump(cls, obj)
 
-    @property
-    def supports_dump_without_cls(self) -> bool:
-        return True
-
     def dump[T](
         self,
         cls: type[T],
@@ -273,20 +237,6 @@ class NukedSerializer(Serializer):
     ) -> bytes:
         result = mr.nuked.dump(
             cls, obj, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
-        )
-        _assert_json_object(result)
-        return json.dumps(result, separators=(",", ":")).encode(encoding)
-
-    def dump_without_cls(
-        self,
-        obj: Any,
-        naming_case: mr.NamingCase | None = None,
-        none_value_handling: mr.NoneValueHandling | None = None,
-        decimal_places: int | None = mr.MISSING,
-        encoding: str = "utf-8",
-    ) -> bytes:
-        result = mr.nuked.dump(
-            obj, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
         )
         _assert_json_object(result)
         return json.dumps(result, separators=(",", ":")).encode(encoding)
@@ -353,7 +303,7 @@ class NukedSchemaSerializer(Serializer):
         if _MARSHMALLOW_VERSION_MAJOR >= 3:
             return dumped
         assert isinstance(dumped, marshmallow.MarshalResult)
-        return dumped.data  # type: ignore
+        return dumped.data
 
     def dump[T](
         self,
@@ -372,7 +322,7 @@ class NukedSchemaSerializer(Serializer):
         else:
             dumped = s.dump(obj)
             assert isinstance(dumped, marshmallow.MarshalResult)
-            result = dumped.data  # type: ignore
+            result = dumped.data
 
         _assert_json_object(result)
         return json.dumps(result, separators=(",", ":")).encode(encoding)
@@ -398,7 +348,7 @@ class NukedSchemaSerializer(Serializer):
         else:
             dumped = s.dump(obj)
             assert isinstance(dumped, marshmallow.MarshalResult)
-            result = dumped.data  # type: ignore
+            result = dumped.data
 
         _assert_json_object(result)
         return json.dumps(result, separators=(",", ":")).encode(encoding)
@@ -418,8 +368,8 @@ class NukedSchemaSerializer(Serializer):
         else:
             dumped = schema.load(data_json)
             assert isinstance(dumped, marshmallow.UnmarshalResult)
-            result = dumped.data  # type: ignore
-        return result  # type: ignore[return-value]
+            result = dumped.data
+        return result
 
     def load_many[T](
         self,
@@ -436,8 +386,8 @@ class NukedSchemaSerializer(Serializer):
         else:
             dumped = schema.load(data_json)
             assert isinstance(dumped, marshmallow.UnmarshalResult)
-            result = dumped.data  # type: ignore
-        return result  # type: ignore[return-value]
+            result = dumped.data
+        return result
 
 
 @pytest.fixture(
@@ -648,8 +598,8 @@ class GenericWithIterable[TItem]:
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class GenericWithFieldOverride[TValue, TItem](GenericWithIterable[TItem]):
-    value: TValue  # type: ignore[assignment]
-    iterable: set[TItem]  # type: ignore[assignment]
+    value: TValue  # ty: ignore[incompatible-attribute-override]
+    iterable: set[TItem]  # ty: ignore[incompatible-attribute-override]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -995,6 +945,22 @@ class WithAnyField:
 class WithRequiredAny:
     data: Any
     name: str
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class WithNestedRequiredAny:
+    items: list[WithRequiredAny]
+
+
+@dataclasses.dataclass(frozen=True)
+class WithRequiredAnyNoSlots:
+    data: Any
+    name: str = ""
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class WithAnyRequiredError:
+    data: Any = dataclasses.field(metadata=mr.meta(required_error="Custom required"))
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)

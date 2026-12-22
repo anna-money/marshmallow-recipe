@@ -950,8 +950,8 @@ def test_get_field_for_global_decimal_places_ignored_for_non_decimal() -> None:
 
 def get_dict_key_field(field: m.fields.Field) -> Any:
     if _MARSHMALLOW_VERSION_MAJOR >= 3:
-        return field.key_field  # type: ignore[attr-defined]
-    return field.keys  # type: ignore[attr-defined]
+        return field.key_field  # ty: ignore[missing-attribute]
+    return field.keys  # ty: ignore[missing-attribute]
 
 
 def test_get_field_for_str_dict_key_has_no_key_field() -> None:
@@ -971,9 +971,9 @@ def test_get_field_for_str_dict_key_has_no_key_field() -> None:
     ],
 )
 def test_get_field_for_dict_key_serializes_to_str(key_type: type, value: Any, expected: str) -> None:
-    field = mr.get_field_for(dict[key_type, str], mr.Metadata({}), None, None)  # type: ignore[valid-type]
+    field = mr.get_field_for(dict[key_type, str], mr.Metadata({}), None, None)  # ty: ignore[invalid-type-form]
     key_field = get_dict_key_field(field)
-    assert key_field._serialize(value, None, None) == expected
+    assert key_field.serialize("key", {"key": value}) == expected
 
 
 @pytest.mark.parametrize(
@@ -991,4 +991,4 @@ def test_get_field_for_dict_key_serializes_to_str(key_type: type, value: Any, ex
 )
 def test_get_field_for_unsupported_dict_key(key_type: type) -> None:
     with pytest.raises(ValueError, match="Unsupported dict key"):
-        mr.get_field_for(dict[key_type, str], mr.Metadata({}), None, None)  # type: ignore[valid-type]
+        mr.get_field_for(dict[key_type, str], mr.Metadata({}), None, None)  # ty: ignore[invalid-type-form]

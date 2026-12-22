@@ -117,10 +117,10 @@ class TestSetDump:
     @pytest.mark.parametrize(
         "obj",
         [
-            pytest.param(SetOf[int](**{"items": "not a set"}), id="string"),  # type: ignore[arg-type]
-            pytest.param(SetOf[int](**{"items": [1, 2, 3]}), id="list"),  # type: ignore[arg-type]
-            pytest.param(SetOf[int](**{"items": 123}), id="int"),  # type: ignore[arg-type]
-            pytest.param(SetOf[int](**{"items": {"a": 1}}), id="dict"),  # type: ignore[arg-type]
+            pytest.param(SetOf[int](**{"items": "not a set"}), id="string"),  # ty: ignore[invalid-argument-type]
+            pytest.param(SetOf[int](**{"items": [1, 2, 3]}), id="list"),  # ty: ignore[invalid-argument-type]
+            pytest.param(SetOf[int](**{"items": 123}), id="int"),  # ty: ignore[invalid-argument-type]
+            pytest.param(SetOf[int](**{"items": {"a": 1}}), id="dict"),  # ty: ignore[invalid-argument-type]
         ],
     )
     def test_invalid_type(self, impl: Serializer, obj: SetOf[int]) -> None:
@@ -130,7 +130,7 @@ class TestSetDump:
             assert exc.value.messages == {"items": ["Not a valid set."]}
 
     def test_custom_invalid_error(self, impl: Serializer) -> None:
-        obj = WithSetInvalidError(**{"items": "not a set"})  # type: ignore[arg-type]
+        obj = WithSetInvalidError(**{"items": "not a set"})  # ty: ignore[invalid-argument-type]
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(WithSetInvalidError, obj)
         if impl.supports_proper_validation_errors_on_dump:

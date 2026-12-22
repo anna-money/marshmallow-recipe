@@ -1,7 +1,6 @@
-## v0.0.111 (2026-11-12)
+## v0.0.111 (2026-11-26)
 
-* [Infer the type in `mr.nuked.dump(obj)` for non-generic dataclasses](https://github.com/anna-money/marshmallow-recipe/pull/323)
-* [Use the same `dump` overloads in `mr` and `mr.nuked`](https://github.com/anna-money/marshmallow-recipe/pull/323): pyright/mypy reject `mr.dump(obj)` unless `obj` is typed as a dataclass instance, `mr.dump` accepts `cls`/`data` as keywords, and `mr.nuked.dump(cls, obj)` returns `dict[str, Any]` for dataclasses
+* [Load an absent `Any` field as `None` in nuked](https://github.com/anna-money/marshmallow-recipe/pull/337)
 
 
 ## v0.0.110 (2026-11-09)

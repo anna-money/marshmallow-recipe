@@ -4,7 +4,6 @@ Drop-in replacement for mr.dump/mr.load/mr.schema.
 Indicative improvement: ~20x for dump, ~10x for load.
 
 Core API:
-    mr.nuked.dump(obj)              Serialize non-generic dataclass to dict.
     mr.nuked.dump(cls, obj)         Serialize dataclass to dict.
     mr.nuked.load(cls, data)        Deserialize dict to dataclass.
     mr.nuked.schema(cls)            Get cached Schema with Rust-backed load/dump.
@@ -24,17 +23,16 @@ import importlib.metadata
 import types
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from typing import Annotated, Any, ClassVar, Literal, NewType, TypeAliasType, Union, get_args, get_origin, overload
+from typing import Annotated, Any, ClassVar, Literal, NewType, TypeAliasType, Union, get_args, get_origin
 
 import marshmallow
 
-from .. import NamingCase, _nuked as nuked  # type: ignore[attr-defined]
+from .. import NamingCase, _nuked as nuked  # ty: ignore[missing-module-member]
 from ..bake import bake_schema
-from ..generics import get_fields_type_map, is_unsubscripted_type, subscript_with_any, validate_dict_key_type
+from ..generics import get_fields_type_map, subscript_with_any, validate_dict_key_type
 from ..hooks import get_pre_loads
 from ..missing import MISSING
 from ..options import NoneValueHandling, try_get_options_for
-from ..serialization import Dataclass
 from ..utils import validate_decimal_places
 
 __all__ = ("dump", "load", "schema")
@@ -69,7 +67,7 @@ def build_combined_validator(validators: list[Callable]) -> Callable[[Any], list
 
 
 class _PyMemberDef(ctypes.Structure):
-    _fields_: ClassVar[list[tuple[str, type]]] = [  # type: ignore[assignment]
+    _fields_: ClassVar[list[tuple[str, type]]] = [  # ty: ignore[incompatible-attribute-override]
         ("name", ctypes.c_void_p),
         ("type", ctypes.c_int),
         ("offset", ctypes.c_ssize_t),
@@ -77,7 +75,7 @@ class _PyMemberDef(ctypes.Structure):
 
 
 class _PyMemberDescrObject(ctypes.Structure):
-    _fields_: ClassVar[list[tuple[str, type]]] = [  # type: ignore[assignment]
+    _fields_: ClassVar[list[tuple[str, type]]] = [  # ty: ignore[incompatible-attribute-override]
         ("ob_refcnt", ctypes.c_ssize_t),
         ("ob_type", ctypes.c_void_p),
         ("d_type", ctypes.c_void_p),
@@ -191,13 +189,13 @@ def _try_find_inner_dataclass(cls: Any) -> type | None:
         return None
 
     if dataclasses.is_dataclass(origin):
-        return origin  # type: ignore[return-value]
+        return origin
 
     return None
 
 
 def _analyze_dataclass_options(cls: Any, naming_case: NamingCase | None) -> _DataclassOptions:
-    origin: type = get_origin(cls) or cls  # type: ignore[assignment]
+    origin: type = get_origin(cls) or cls
 
     if not dataclasses.is_dataclass(origin):
         raise TypeError(f"{origin} is not a dataclass")
@@ -228,7 +226,7 @@ def _analyze_load_strategy(cls: type) -> nuked.LoadStrategy:
     dc_params = getattr(cls, "__dataclass_params__", None)
     dataclass_init_enabled = dc_params.init if dc_params else True
 
-    all_fields_have_init = all(field.init for field in dataclasses.fields(cls))
+    all_fields_have_init = all(field.init for field in dataclasses.fields(cls))  # ty: ignore[invalid-argument-type]
     common = dataclass_init_enabled and not has_post_init and all_fields_have_init
 
     dataclass_bases = [klass for klass in cls.__mro__ if klass is not object and dataclasses.is_dataclass(klass)]
@@ -324,7 +322,7 @@ class _BuildContext:
     def __build_dataclass_core(
         self, cls: Any, naming_case: NamingCase | None, opts: _DataclassOptions
     ) -> tuple[list[Any], list[tuple[str, str | None]], list[Any]]:
-        origin: type = get_origin(cls) or cls  # type: ignore[assignment]
+        origin: type = get_origin(cls) or cls
 
         pre_loads = get_pre_loads(origin)
 
@@ -333,7 +331,7 @@ class _BuildContext:
         field_handles = []
         field_data_keys: list[tuple[str, str | None]] = []
 
-        for field in dataclasses.fields(origin):
+        for field in dataclasses.fields(origin):  # ty: ignore[invalid-argument-type]
             field_type = type_hints[field.name]
             default_value = field.default if field.default is not dataclasses.MISSING else dataclasses.MISSING
             default_factory = field.default_factory if field.default_factory is not dataclasses.MISSING else None
@@ -981,9 +979,6 @@ class _BuildContext:
 ContainerKey = tuple[Any, NamingCase | None, NoneValueHandling | None, int | None]
 
 _container_cache: dict[ContainerKey, Any] = {}
-_inferred_container_cache: dict[ContainerKey, Any] = {}
-
-_NO_DATA: Any = object()
 
 
 # --- Cache keys for union-typed roots ------------------------------------------------
@@ -1060,59 +1055,9 @@ def _get_container(
     return container
 
 
-def _build_inferred_container(key: ContainerKey) -> Any:
-    """Validate ``type(data)`` for ``dump(data)`` and cache its container under ``key``.
-
-    The type is validated only here, when it is first seen, so this cache is kept apart from
-    ``_container_cache``: sharing it would let an earlier ``dump(int, 42)`` make a later
-    ``dump(42)`` succeed instead of raising.
-    """
-    cls, naming_case, none_value_handling, decimal_places = key
-    if not dataclasses.is_dataclass(cls):
-        raise ValueError(f"{cls} is not a dataclass")
-    if is_unsubscripted_type(cls):
-        raise ValueError(f"Explicit cls required for unsubscripted type {cls}")
-    container = _get_container(cls, naming_case, none_value_handling, decimal_places)
-    _inferred_container_cache[key] = container
-    return container
-
-
-@overload
-def dump(
-    data: Dataclass,
-    /,
-    *,
-    naming_case: NamingCase | None = None,
-    none_value_handling: NoneValueHandling | None = None,
-    decimal_places: int | None = MISSING,
-) -> dict[str, Any]: ...
-
-
-@overload
-def dump[T: Dataclass](
-    cls: type[T],
-    data: T,
-    *,
-    naming_case: NamingCase | None = None,
-    none_value_handling: NoneValueHandling | None = None,
-    decimal_places: int | None = MISSING,
-) -> dict[str, Any]: ...
-
-
-@overload
 def dump[T](
     cls: type[T],
     data: T,
-    *,
-    naming_case: NamingCase | None = None,
-    none_value_handling: NoneValueHandling | None = None,
-    decimal_places: int | None = MISSING,
-) -> Any: ...
-
-
-def dump(
-    cls: Any,
-    data: Any = _NO_DATA,
     *,
     naming_case: NamingCase | None = None,
     none_value_handling: NoneValueHandling | None = None,
@@ -1124,27 +1069,16 @@ def dump(
 
     Args:
         cls: Dataclass type or root collection type (e.g. ``list[User]``, ``dict[str, User]``).
-            Optional for instances of non-generic dataclasses, where ``type(data)`` is used.
         data: Instance to serialize.
         naming_case: Convert field names. Use ``mr.CAMEL_CASE``,
             ``mr.CAPITAL_CAMEL_CASE``, or ``mr.UPPER_SNAKE_CASE``.
         none_value_handling: Controls None field output.
             ``mr.NoneValueHandling.INCLUDE`` keeps None fields, default excludes them.
         decimal_places: Validate maximum decimal places for all Decimal fields.
-
-    Raises:
-        ValueError: If ``cls`` is omitted and ``data`` is not an instance of a non-generic dataclass.
     """
     validate_decimal_places(decimal_places)
 
-    if data is _NO_DATA:
-        data = cls
-        key: ContainerKey = (type(data), naming_case, none_value_handling, decimal_places)
-        container = _inferred_container_cache.get(key)
-        if container is None:
-            container = _build_inferred_container(key)
-    else:
-        container = _get_container(cls, naming_case, none_value_handling, decimal_places)
+    container = _get_container(cls, naming_case, none_value_handling, decimal_places)
     return container.dump(data)
 
 
@@ -1166,7 +1100,7 @@ def load[T](
     validate_decimal_places(decimal_places)
 
     container = _get_container(cls, naming_case, NoneValueHandling.IGNORE, decimal_places)
-    return container.load(data)  # type: ignore[return-value]
+    return container.load(data)
 
 
 SchemaKey = tuple[Any, bool, NamingCase | None, NoneValueHandling | None, int | None]
@@ -1242,7 +1176,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
 
 else:
 
-    def schema(  # type: ignore[no-redef]
+    def schema(
         cls: type,
         /,
         *,
@@ -1282,6 +1216,6 @@ else:
             {"__module__": f"{__package__}.auto_generated", "__slots__": (), "load": load, "dump": dump},
         )
 
-        new_schema = nuked_schema_cls(strict=True, many=many)  # type: ignore[call-arg]
+        new_schema = nuked_schema_cls(strict=True, many=many)
         _nuked_schemas[key] = new_schema
         return new_schema

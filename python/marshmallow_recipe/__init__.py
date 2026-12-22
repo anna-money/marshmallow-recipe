@@ -30,7 +30,6 @@ Dataclass-level settings:
     See help(mr.options) for all settings.
 
 High-performance Rust backend (drop-in replacement, 10-25x faster):
-    mr.nuked.dump(obj)
     mr.nuked.dump(cls, obj)
     mr.nuked.load(cls, data)
     mr.nuked.schema(cls)
@@ -217,4 +216,4 @@ version = f"{__version__}, Python {sys.version}"
 
 from marshmallow_recipe import nuked  # noqa: E402
 
-__all__ = (*__all__, "nuked")  # pyright: ignore[reportUnsupportedDunderAll]
+__all__ = (*__all__, "nuked")

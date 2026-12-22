@@ -25,8 +25,8 @@ The `nuked` module provides significantly faster dataclass serialization/deseria
 │                                                              │
 │  _container_cache: dict[ContainerKey, Container]             │
 │       │                                                      │
-│  dump([cls,] data) ─→ container.dump(data) ─→ dict/list      │
-│  load(cls, data) ─→ container.load(data) ─→ dataclass        │
+│  dump(cls, data) ─→ container.dump(data) ─→ dict/list       │
+│  load(cls, data) ─→ container.load(data) ─→ dataclass       │
 └──────────────────────────────────────────────────────────────┘
                          ↓ FFI
 ┌──────────────────────────────────────────────────────────────┐
@@ -312,7 +312,7 @@ Python's string interning guarantees pointer equality for identical strings, mak
 | `StrEnum`, `IntEnum` | lookup by value | `.getattr("value")` |
 | Nested dataclass | recursive schema | recursive schema |
 | Generic dataclass | TypeVars resolved at build time | TypeVars resolved at build time |
-| `Any` | pass-through | pass-through |
+| `Any` | pass-through; an absent key without a default loads as `None` | pass-through |
 
 ## Error Handling
 
