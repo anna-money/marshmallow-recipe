@@ -254,26 +254,18 @@ impl DataclassContainer {
         Ok(result.into_any().unbind())
     }
 
-    /// Marks the instance as broken by an invalid `field`, unless another class can still accept it: the same
-    /// generic class with other arguments or a subclass that redefines the field.
+    /// Marks the instance as broken by an invalid `field`, unless its own class may accept the value there.
     fn mark_broken(&self, ctx: &DumpContext<'_>, value: &Bound<'_, PyAny>, field: &DataclassField) {
         let py = value.py();
-        if !field.generic
-            && let Ok(expected) = get_field_definition(self.cls.bind(py), field)
-            && let Ok(actual) = get_field_definition(value.get_type().as_any(), field)
-            && actual.is(&expected)
+        if self
+            .validates_as
+            .call1(py, (value.get_type(), &field.name_interned))
+            .and_then(|result| result.is_truthy(py))
+            .unwrap_or(false)
         {
             ctx.broken.set(true);
         }
     }
-}
-
-fn get_field_definition<'py>(
-    cls: &Bound<'py, PyAny>,
-    field: &DataclassField,
-) -> PyResult<Bound<'py, PyAny>> {
-    cls.getattr(intern!(cls.py(), "__dataclass_fields__"))?
-        .get_item(&field.name_interned)
 }
 
 impl TypeContainer {

@@ -48,7 +48,6 @@ pub struct DataclassField {
     pub data_key_interned: Py<PyString>,
     pub slot_offset: Option<isize>,
     pub field_init: bool,
-    pub generic: bool,
     pub field: FieldContainer,
 }
 
@@ -61,7 +60,6 @@ impl Clone for DataclassField {
             data_key_interned: self.data_key_interned.clone_ref(py),
             slot_offset: self.slot_offset,
             field_init: self.field_init,
-            generic: self.generic,
             field: self.field.clone(),
         })
     }
@@ -407,6 +405,7 @@ pub struct DataclassContainer {
     pub load_strategy: LoadStrategy,
     pub ignore_none: bool,
     pub pre_loads: Vec<Py<PyAny>>,
+    pub validates_as: Py<PyAny>,
 }
 
 impl Clone for DataclassContainer {
@@ -418,6 +417,7 @@ impl Clone for DataclassContainer {
             load_strategy: self.load_strategy,
             ignore_none: self.ignore_none,
             pre_loads: self.pre_loads.iter().map(|f| f.clone_ref(py)).collect(),
+            validates_as: self.validates_as.clone_ref(py),
         })
     }
 }
@@ -428,6 +428,7 @@ impl DataclassContainer {
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
+        validates_as: Py<PyAny>,
     ) -> Self {
         Self {
             cls,
@@ -436,6 +437,7 @@ impl DataclassContainer {
             load_strategy,
             ignore_none,
             pre_loads,
+            validates_as,
         }
     }
 

@@ -1,7 +1,8 @@
 import abc
 import dataclasses
 import datetime
-from typing import Any
+import decimal
+from typing import Annotated, Any
 
 import marshmallow
 import pytest
@@ -41,6 +42,51 @@ class ConcreteChild(GenericBase[str]):
 class GenericChild[T](Base):
     value: T
     count: int
+
+
+@dataclasses.dataclass(kw_only=True)
+class ConcreteGenericChild(GenericChild[int]):
+    pass
+
+
+@mr.options(title="Titled")
+@dataclasses.dataclass(kw_only=True)
+class TitledGrandchild(Child):
+    pass
+
+
+@dataclasses.dataclass(kw_only=True)
+class ChildWithValidator(Base):
+    x: "Annotated[int, mr.meta(validate=lambda x: x > 0)]"
+
+
+@dataclasses.dataclass(kw_only=True)
+class GrandchildWithValidator(ChildWithValidator):
+    pass
+
+
+@mr.options(decimal_places=2)
+@dataclasses.dataclass(kw_only=True)
+class Price:
+    amount: decimal.Decimal
+
+
+@mr.options(decimal_places=4)
+@dataclasses.dataclass(kw_only=True)
+class PrecisePrice(Price):
+    pass
+
+
+@mr.options(none_value_handling=mr.NoneValueHandling.INCLUDE)
+@dataclasses.dataclass(kw_only=True)
+class WithNoneIncluded:
+    x: int = 0
+
+
+@mr.options(none_value_handling=mr.NoneValueHandling.IGNORE)
+@dataclasses.dataclass(kw_only=True)
+class WithNoneIgnored(WithNoneIncluded):
+    pass
 
 
 @dataclasses.dataclass(kw_only=True)
@@ -108,6 +154,7 @@ BROKEN_CHILDREN = [
     pytest.param(build_untyped(Child, name="a", x=None, y=1), {"x": [REQUIRED_ERROR]}, id="null"),
     pytest.param(build_untyped(Child, name="a", x="b", y=1), {"x": ["Not a valid integer."]}, id="invalid_value"),
     pytest.param(build_untyped(Grandchild, name="a", x=None, y=1, z=2), {"x": [REQUIRED_ERROR]}, id="grandchild"),
+    pytest.param(build_untyped(TitledGrandchild, name="a", x=None, y=1), {"x": [REQUIRED_ERROR]}, id="with_options"),
     pytest.param(
         build_child_without_attribute(), ["AttributeError: 'Child' object has no attribute 'x'"], id="without_attribute"
     ),
@@ -161,6 +208,12 @@ class TestUnionSubclassDump:
                 ChildWithOtherFieldType(name=1),
                 b'{"value":{"name":1}}',
                 id="child_with_other_field_type",
+            ),
+            pytest.param(
+                Price | PrecisePrice,
+                PrecisePrice(amount=decimal.Decimal("1.2345")),
+                b'{"value":{"amount":"1.2345"}}',
+                id="child_with_other_decimal_places",
             ),
             pytest.param(VirtualBase | Base, Base(name="a"), b'{"value":{"name":"a"}}', id="virtual_base"),
         ],
@@ -248,12 +301,32 @@ class TestNukedUnionSubclassDump:
                 {"count": [REQUIRED_ERROR]},
                 id="field_without_type_variable",
             ),
+            pytest.param(
+                GenericChild[int] | Base,
+                build_untyped(ConcreteGenericChild, name="a", value="b", count=1),
+                {"value": ["Not a valid integer."]},
+                id="concrete_child_of_generic",
+            ),
         ],
     )
     def test_broken_generic_child_is_not_dumped_as_base(self, value_type: Any, value: Any, errors: Any) -> None:
         with pytest.raises(marshmallow.ValidationError) as exc:
             mr.nuked.dump(ValueOf[value_type], ValueOf[Any](value=value))
         assert exc.value.messages == {"value": errors}
+
+    def test_valid_neighbour_does_not_hide_broken_child(self) -> None:
+        cls: Any = list[Child | int] | list[Base]
+        value = [build_untyped(Child, name="a", x=None, y=1), Child(name="b", x=1, y=2)]
+        with pytest.raises(marshmallow.ValidationError) as exc:
+            mr.nuked.dump(cls, value)
+        assert exc.value.messages == {0: {"x": [REQUIRED_ERROR]}}
+
+    @pytest.mark.parametrize("value", [ChildWithValidator(name="a", x=0), GrandchildWithValidator(name="a", x=0)])
+    def test_validator_in_lazy_annotation(self, value: Any) -> None:
+        cls: Any = ChildWithValidator | Base
+        with pytest.raises(marshmallow.ValidationError) as exc:
+            mr.nuked.dump(cls, value)
+        assert exc.value.messages == {"x": ["Invalid value."]}
 
     @pytest.mark.parametrize(
         ("cls", "value", "expected"),
@@ -262,6 +335,12 @@ class TestNukedUnionSubclassDump:
             pytest.param(ChildOrInt | Base, 1, 1, id="alias"),
             pytest.param(Child | Base, Child(name="a", x=1, y=2), {"name": "a", "x": 1, "y": 2}, id="child_first"),
             pytest.param(Base | Child, Child(name="a", x=1, y=2), {"name": "a"}, id="base_first"),
+            pytest.param(
+                WithNoneIncluded | WithNoneIgnored,
+                build_untyped(WithNoneIgnored, x=None),
+                {},
+                id="child_with_other_none_value_handling",
+            ),
             pytest.param(GenericBase[int] | GenericBase[str], GenericBase(value="a"), {"value": "a"}, id="same_class"),
             pytest.param(
                 GenericBase[Any] | GenericBase[datetime.date],

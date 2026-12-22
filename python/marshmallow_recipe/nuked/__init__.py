@@ -31,8 +31,8 @@ from .. import NamingCase, _nuked as nuked  # ty: ignore[missing-module-member]
 from ..bake import bake_schema
 from ..generics import (
     get_fields_type_map,
-    get_generic_fields,
     get_union_members,
+    inherits_field,
     subscript_with_any,
     unwrap_type_alias,
     validate_dict_key_type,
@@ -228,6 +228,18 @@ def _analyze_dataclass_options(cls: Any, naming_case: NamingCase | None) -> _Dat
     )
 
 
+@functools.cache
+def _validates_field_as(cls: type, subclass: type, name: str) -> bool:
+    """Return whether an invalid field ``name`` of ``cls`` is always invalid in ``subclass`` too."""
+    if not inherits_field(subclass, cls, name):
+        return False
+    opts, subclass_opts = _analyze_dataclass_options(cls, None), _analyze_dataclass_options(subclass, None)
+    return (opts.decimal_places, opts.none_value_handling) == (
+        subclass_opts.decimal_places,
+        subclass_opts.none_value_handling,
+    )
+
+
 def _analyze_load_strategy(cls: type) -> nuked.LoadStrategy:
     has_post_init = hasattr(cls, "__post_init__")
     dc_params = getattr(cls, "__dataclass_params__", None)
@@ -335,7 +347,6 @@ class _BuildContext:
         pre_loads = get_pre_loads(origin)
 
         type_hints = get_fields_type_map(cls)
-        generic_fields = get_generic_fields(cls)
 
         field_handles = []
         field_data_keys: list[tuple[str, str | None]] = []
@@ -354,7 +365,6 @@ class _BuildContext:
                 default_value=default_value,
                 default_factory=default_factory,
                 field_init=field.init,
-                generic=field.name in generic_fields,
                 default_decimal_places=opts.decimal_places
                 if self.__decimal_places is MISSING
                 else self.__decimal_places,
@@ -390,6 +400,7 @@ class _BuildContext:
             load_strategy=load_strategy,
             ignore_none=self.__resolve_ignore_none(opts),
             pre_loads=pre_loads,
+            validates_as=functools.partial(_validates_field_as, cls),
         )
         return handle
 
@@ -414,7 +425,6 @@ class _BuildContext:
         default_value: Any = dataclasses.MISSING,
         default_factory: Callable[[], Any] | None = None,
         field_init: bool = True,
-        generic: bool = False,
         default_decimal_places: int | None = MISSING,
         nested_naming_case: NamingCase | None = None,
         as_string: bool = False,
@@ -626,8 +636,6 @@ class _BuildContext:
             kwargs["invalid_error"] = invalid_error_msg
         if not field_init:
             kwargs["field_init"] = False
-        if generic:
-            kwargs["generic"] = True
         if post_load_callback is not None:
             kwargs["post_load"] = post_load_callback
         if validators:
