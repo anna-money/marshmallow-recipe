@@ -1,14 +1,9 @@
 ## v0.0.112 (2026-12-22)
 
-* **Breaking:** [Reject `None` on dump in `mr.nuked` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/339)
-  * `None` in a field whose type is not optional raises `ValidationError`: `Missing data for required field.`, or `Field may not be null.` with `NoneValueHandling.INCLUDE`. Before, `mr.nuked.dump` left the field out or dumped `null`. A field with a default is still left out without `INCLUDE`.
-  * `None` as a collection item, a `dict` value or a typed `dict` key raises `Field may not be null.` when its type is not optional, and so does `None` or a collection at the root: `mr.nuked.dump(int, None)`, `mr.nuked.dump(list[int], [None])`; for a union at the root the message is `Value does not match any union variant`. Before, it was dumped as `null`.
-  * `mr.nuked.schema(cls).dump` follows the same rules.
-  * `mr.MISSING` in a field without a default raises `Missing data for required field.`; before, the field was left out.
-  * `validate_item` is not called for `None` on dump, as on load.
-  * A dataclass instance with an invalid value in a field of its own class fails the whole dump, other members of a union are not tried: a `Child` with an invalid field raises `{"x": ["Not a valid integer."]}` for `Child | Base` and `list[Child] | list[Base]`. Before, it was dumped as `Base` without the fields of `Child`.
-  * A field declared as `value: int = None` loads as `None` when it is absent; before, `mr.nuked.load` raised `Missing data for required field.`
-  * `Annotated[Alias, ...]` with `type Alias = int | str | None` is optional on load and dump.
+* **Breaking:** [Reject `None` in `mr.nuked.dump` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/339)
+  * `None` in a field, a collection item or a `dict` value whose type is not optional raises `ValidationError`; before, `mr.nuked.dump` left the field out or dumped `null`.
+  * A dataclass with an invalid field is an error in a union too: before, an invalid `Child` in `Child | Base` was dumped as `Base`.
+  * Smaller fixes along the way: a field declared as `value: int = None` loads as `None` when it is absent, `validate_item` is not called for `None` on dump, `mr.MISSING` in a field without a default is a validation error, and `Annotated[Alias, ...]` is optional when `Alias` is.
 
 
 ## v0.0.111 (2026-11-26)
