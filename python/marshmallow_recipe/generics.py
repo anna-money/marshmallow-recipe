@@ -30,6 +30,23 @@ def is_union_type(t: Any) -> bool:
     return isinstance(t, types.UnionType) or get_origin(t) is Union
 
 
+def get_class(t: Any) -> Any:
+    """Return the class behind ``t``: type aliases are unwrapped and type arguments are dropped."""
+    unwrapped = unwrap_type_alias(t)
+    return get_origin(unwrapped) or unwrapped
+
+
+def get_union_members(t: Any) -> list[Any]:
+    """Return the members of the union ``t`` except ``None``, with the unions behind type aliases flattened."""
+    members = []
+    for member in get_args(unwrap_type_alias(t)):
+        if is_union_type(unwrap_type_alias(member)):
+            members.extend(get_union_members(member))
+        elif member is not type(None):
+            members.append(member)
+    return members
+
+
 _DICT_KEY_TYPES: frozenset[type] = frozenset(
     {bool, bytes, datetime.date, datetime.datetime, datetime.time, decimal.Decimal, float, int, str, uuid.UUID}
 )
@@ -96,7 +113,7 @@ def get_dump_type(cls: type | None, data: Any) -> type:
     if cls is None:
         return get_dataclass_type(data)
     unwrapped = unwrap_type_alias(cls)
-    if (get_origin(unwrapped) or unwrapped) not in type(data).__mro__:
+    if get_class(unwrapped) not in type(data).__mro__:
         raise ValueError(f"{cls=} is invalid, actual type is {type(data)}")
     if _is_unsubscripted_type(unwrapped):
         raise ValueError(f"{cls=} is not subscripted version of {type(data)}")

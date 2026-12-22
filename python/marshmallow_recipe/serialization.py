@@ -6,7 +6,7 @@ from typing import Any, ClassVar, Protocol, get_args, overload
 import marshmallow as m
 
 from .bake import bake_schema
-from .generics import get_dump_type, is_union_type, unwrap_type_alias
+from .generics import get_class, get_dump_type, get_union_members, is_union_type, unwrap_type_alias
 from .missing import MISSING
 from .naming_case import NamingCase
 from .options import NoneValueHandling
@@ -228,10 +228,18 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
         none_value_handling: NoneValueHandling | None,
         decimal_places: int | None,
     ) -> dict[str, Any]:
-        members = [a for a in get_args(union_type) if a is not type(None)]
+        """Dump ``data`` as the first member of the union that accepts it.
+
+        When a member ``data`` is an instance of rejects it, base classes of that member are skipped:
+        they would accept ``data`` and silently drop the fields they do not have.
+        """
+        skipped_classes: set[Any] = set()
         invalid_type_error: Exception | None = None
         validation_error: Exception | None = None
-        for member in members:
+        for member in get_union_members(union_type):
+            member_class = get_class(member)
+            if member_class in skipped_classes:
+                continue
             try:
                 return dump_v3(
                     member,
@@ -242,6 +250,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
                 )
             except m.ValidationError as e:
                 validation_error = e
+                skipped_classes.update(member_class.__mro__[1:])
             except ValueError as e:
                 invalid_type_error = e
         raise validation_error or invalid_type_error  # ty: ignore[invalid-raise]
@@ -447,10 +456,18 @@ else:
         none_value_handling: NoneValueHandling | None,
         decimal_places: int | None,
     ) -> dict[str, Any]:
-        members = [a for a in get_args(union_type) if a is not type(None)]
+        """Dump ``data`` as the first member of the union that accepts it.
+
+        When a member ``data`` is an instance of rejects it, base classes of that member are skipped:
+        they would accept ``data`` and silently drop the fields they do not have.
+        """
+        skipped_classes: set[Any] = set()
         invalid_type_error: Exception | None = None
         validation_error: Exception | None = None
-        for member in members:
+        for member in get_union_members(union_type):
+            member_class = get_class(member)
+            if member_class in skipped_classes:
+                continue
             try:
                 return dump_v2(
                     member,
@@ -461,6 +478,7 @@ else:
                 )
             except m.ValidationError as e:
                 validation_error = e
+                skipped_classes.update(member_class.__mro__[1:])
             except ValueError as e:
                 invalid_type_error = e
         raise validation_error or invalid_type_error  # ty: ignore[invalid-raise]

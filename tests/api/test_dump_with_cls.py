@@ -25,6 +25,7 @@ from .conftest import (
 type UnionAlias = Value1 | SimpleTypes
 type NestedUnionAlias = UnionAlias | RegularGeneric[int]
 type NoneAlias = None
+type ChildAlias = Value2 | SimpleTypes
 
 
 def _make_regular_generic[TValue](value: TValue) -> RegularGeneric[TValue]:
@@ -83,6 +84,12 @@ class TestDumpWithClsDump:
                 RegularGeneric(value="a"),
                 b'{"value":"a"}',
                 id="same_generic_other_arguments",
+            ),
+            pytest.param(
+                RegularGeneric[str] | ConcreteChildOfGeneric,
+                ConcreteChildOfGeneric(value=1, extra="a"),
+                b'{"value":1,"extra":"a"}',
+                id="child_class_after_generic_base_class",
             ),
             pytest.param(UnionAlias, SimpleTypes(name="John", age=30), b'{"name":"John","age":30}', id="alias"),
             pytest.param(
@@ -201,12 +208,24 @@ class TestMarshmallowDumpWithClsDump:
         with pytest.raises(marshmallow.ValidationError):
             mr.dump(cls, RegularGeneric[str](value="a"))
 
+    @pytest.mark.parametrize("value", [None, 1])
+    @pytest.mark.parametrize("cls", [Value2 | Value1, Value2 | SimpleTypes | Value1, ChildAlias | Value1])
+    def test_invalid_child_is_not_dumped_as_base(self, cls: Any, value: Any) -> None:
+        with pytest.raises(marshmallow.ValidationError):
+            mr.dump(cls, Value2(v1="a", v2=value))
+
 
 class TestDumpManyWithClsDump:
     def test_union(self) -> None:
         cls: Any = Value1 | RegularGeneric[int]
         result = mr.dump_many(cls, [Value1(v1="a"), RegularGeneric[int](value=1), Value2(v1="b", v2="c")])
         assert result == [{"v1": "a"}, {"value": 1}, {"v1": "b"}]
+
+    @pytest.mark.parametrize("value", [None, 1])
+    def test_invalid_child_is_not_dumped_as_base(self, value: Any) -> None:
+        cls: Any = Value2 | Value1
+        with pytest.raises(marshmallow.ValidationError):
+            mr.dump_many(cls, [Value1(v1="a"), Value2(v1="a", v2=value)])
 
     def test_union_parameters(self) -> None:
         cls: Any = WithSnakeCase | WithOptional | WithDecimal
