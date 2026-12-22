@@ -29,7 +29,13 @@ import marshmallow
 
 from .. import NamingCase, _nuked as nuked  # ty: ignore[missing-module-member]
 from ..bake import bake_schema
-from ..generics import get_fields_type_map, subscript_with_any, unwrap_type_alias, validate_dict_key_type
+from ..generics import (
+    get_fields_type_map,
+    get_union_members,
+    subscript_with_any,
+    unwrap_type_alias,
+    validate_dict_key_type,
+)
 from ..hooks import get_pre_loads
 from ..missing import MISSING
 from ..options import NoneValueHandling, try_get_options_for
@@ -300,8 +306,9 @@ class _BuildContext:
             raise NotImplementedError("Only homogeneous tuple[T, ...] is supported at root level")
 
         if origin is types.UnionType or origin is Union:
-            non_none_args = [a for a in args if a is not type(None)]
-            has_none = type(None) in args
+            members = get_union_members(cls)
+            non_none_args = [a for a in members if a is not type(None)]
+            has_none = type(None) in members
             if len(non_none_args) == 1 and has_none:
                 inner_handle = self.build_root_type(non_none_args[0], naming_case)
                 return self.__builder.type_optional(inner_handle)
@@ -762,7 +769,7 @@ class _BuildContext:
             raise NotImplementedError("Only homogeneous tuple[T, ...] is supported")
 
         if origin is types.UnionType or origin is Union:
-            non_none_args = [a for a in args if a is not type(None)]
+            non_none_args = [a for a in get_union_members(field_type) if a is not type(None)]
             if len(non_none_args) > 1:
                 variant_handles = [self.__build_item_field(a, nested_naming_case) for a in non_none_args]
                 return self.__builder.union_field(name, optional, variant_handles, **kwargs)
