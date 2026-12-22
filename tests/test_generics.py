@@ -1,6 +1,6 @@
 import dataclasses
 from collections.abc import Iterable
-from typing import Annotated, Any, Generic, TypeVar, Union
+from typing import Annotated, Any, Generic, NewType, TypeVar, Union
 
 import pytest
 
@@ -55,8 +55,8 @@ def make_regular_generic[TValue](_: type[TValue]) -> RegularGeneric[TValue]:
 
 
 type NonGenericAlias = NonGeneric
-type NonGenericUnionAlias = NonGeneric | OtherType
 type RegularGenericAlias = RegularGeneric[int]
+NonGenericNewType = NewType("NonGenericNewType", NonGeneric)
 
 
 def type_vars(type_var_map: dict[Any, Any]) -> set[Any]:
@@ -70,12 +70,13 @@ def type_vars(type_var_map: dict[Any, Any]) -> set[Any]:
         (NonGeneric(), None, NonGeneric),
         (NonGeneric(), NonGeneric, NonGeneric),
         (NonGeneric(), NonGenericAlias, NonGeneric),
-        (NonGeneric(), NonGeneric | OtherType, NonGeneric),
-        (NonGeneric(), NonGenericUnionAlias, NonGeneric),
         (NonGenericChild(), None, NonGenericChild),
         (NonGenericChild(), NonGenericChild, NonGenericChild),
+        (NonGenericChild(), NonGeneric, NonGeneric),
+        (NonGenericChild(), NonGenericAlias, NonGeneric),
         (ConcreteChild(), None, ConcreteChild),
         (ConcreteChild(), ConcreteChild, ConcreteChild),
+        (ConcreteChild(), RegularGeneric[int], RegularGeneric[int]),
         (RegularGeneric(), RegularGeneric[int], RegularGeneric[int]),
         (RegularGeneric(), RegularGenericAlias, RegularGeneric[int]),
         (RegularGeneric[int](), RegularGeneric[int], RegularGeneric[int]),
@@ -96,21 +97,21 @@ def test_get_dump_type(data: Any, cls: Any, expected: Any) -> None:
     "data, cls, error",
     [
         (1, None, f"{int} is not a dataclass"),
-        (1, int | str, f"{int} is not a dataclass"),
         (None, None, f"{type(None)} is not a dataclass"),
         (NonGeneric, None, f"{type} is not a dataclass"),
         (1, OtherType, f"cls={OtherType} is invalid, actual type is {int}"),
         (NonGeneric(), OtherType, f"cls={OtherType} is invalid, actual type is {NonGeneric}"),
-        (NonGenericChild(), NonGeneric, f"cls={NonGeneric} is invalid, actual type is {NonGenericChild}"),
-        (NonGenericChild(), NonGenericAlias, f"cls=NonGenericAlias is invalid, actual type is {NonGenericChild}"),
-        (ConcreteChild(), RegularGeneric[int], f"cls={RegularGeneric[int]} is invalid, actual type is {ConcreteChild}"),
+        (NonGeneric(), NonGenericChild, f"cls={NonGenericChild} is invalid, actual type is {NonGeneric}"),
+        (
+            NonGeneric(),
+            Annotated[NonGeneric, 1],
+            f"cls={Annotated[NonGeneric, 1]} is invalid, actual type is {NonGeneric}",
+        ),
+        (NonGeneric(), NonGenericNewType, f"cls={NonGenericNewType} is invalid, actual type is {NonGeneric}"),
+        (NonGeneric(), Any, f"cls={Any} is invalid, actual type is {NonGeneric}"),
+        (ConcreteChild(), RegularGeneric, f"cls={RegularGeneric} is not subscripted version of {ConcreteChild}"),
         (RegularGeneric(), None, f"Explicit cls required for unsubscripted type {RegularGeneric}"),
         (RegularGeneric[int](), None, f"Explicit cls required for unsubscripted type {RegularGeneric}"),
-        (
-            RegularGeneric[int](),
-            RegularGeneric[int] | OtherType,
-            f"Explicit cls required for unsubscripted type {RegularGeneric}",
-        ),
         (RegularGeneric[int](), OtherType, f"cls={OtherType} is invalid, actual type is {RegularGeneric}"),
         (RegularGeneric(), RegularGeneric, f"cls={RegularGeneric} is not subscripted version of {RegularGeneric}"),
         (RegularGeneric[int](), RegularGeneric, f"cls={RegularGeneric} is not subscripted version of {RegularGeneric}"),

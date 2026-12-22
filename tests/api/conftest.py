@@ -615,6 +615,26 @@ class GenericPair[T1, T2]:
     second: T2
 
 
+@dataclasses.dataclass(kw_only=True)
+class RegularGeneric[TValue]:
+    value: TValue
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class SlotsGeneric[TValue]:
+    value: TValue
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class FrozenGeneric[TValue]:
+    value: TValue
+
+
+@dataclasses.dataclass(kw_only=True)
+class ConcreteChildOfGeneric(RegularGeneric[int]):
+    extra: str
+
+
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class GenericParentBase[T]:
     t1: T

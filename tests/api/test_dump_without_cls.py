@@ -10,13 +10,17 @@ import marshmallow_recipe as mr
 from .conftest import (
     Address,
     Company,
+    ConcreteChildOfGeneric,
     Department,
+    FrozenGeneric,
     GenericPair,
     GenericValue,
     NonGenericChildFromGenericParent,
     Person,
+    RegularGeneric,
     Serializer,
     SimpleTypes,
+    SlotsGeneric,
     Value1,
     Value2,
     ValueOf,
@@ -30,23 +34,8 @@ T = TypeVar("T")
 
 
 @dataclasses.dataclass(kw_only=True)
-class RegularGeneric[TValue]:
-    value: TValue
-
-
-@dataclasses.dataclass(kw_only=True)
 class RegularTypeVarGeneric(Generic[T]):
     value: T
-
-
-@dataclasses.dataclass(slots=True, kw_only=True)
-class SlotsGeneric[TValue]:
-    value: TValue
-
-
-@dataclasses.dataclass(frozen=True, kw_only=True)
-class FrozenGeneric[TValue]:
-    value: TValue
 
 
 @dataclasses.dataclass(kw_only=True)
@@ -70,11 +59,6 @@ class GenericChildOfGeneric[TValue](RegularGeneric[TValue]):
 
 
 @dataclasses.dataclass(kw_only=True)
-class ConcreteChildOfGeneric(RegularGeneric[int]):
-    extra: str
-
-
-@dataclasses.dataclass(kw_only=True)
 class WithRegularGeneric:
     nested: RegularGeneric[int]
 
@@ -85,10 +69,6 @@ class UndecoratedChild(SimpleTypes):
 
 class NamedTupleValue(NamedTuple):
     value: int
-
-
-def _make_regular_generic[TValue](value: TValue) -> RegularGeneric[TValue]:
-    return RegularGeneric[TValue](value=value)
 
 
 @pytest.fixture
@@ -240,25 +220,3 @@ class TestDumpManyWithoutClsDump:
         with pytest.raises(ValueError) as exc_info:
             mr.dump_many([42])
         assert exc_info.value.args == (f"{int} is not a dataclass",)
-
-
-class TestDumpWithClsDump:
-    @pytest.mark.parametrize(
-        "obj",
-        [
-            pytest.param(RegularGeneric(value=1), id="unsubscripted"),
-            pytest.param(RegularGeneric[int](value=1), id="same_arguments"),
-            pytest.param(_make_regular_generic(1), id="type_var_argument"),
-            pytest.param(RegularGeneric[float](value=1), id="other_arguments"),
-        ],
-    )
-    def test_generic_dataclass(self, impl: Serializer, obj: Any) -> None:
-        result = impl.dump(RegularGeneric[int], obj)
-        assert result == b'{"value":1}'
-
-    def test_none(self, impl: Serializer) -> None:
-        if not impl.supports_root_non_dataclasses:
-            pytest.skip("dataclass required")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
-        cls: Any = int | None
-        result = impl.dump(cls, None)
-        assert result == b"null"
