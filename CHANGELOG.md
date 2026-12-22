@@ -3,7 +3,7 @@
 * [Fix a crash in `mr.nuked` when a list changes while it is dumped or loaded, or yields a different number of items than its `len`](https://github.com/anna-money/marshmallow-recipe/pull/340)
 
 
-## v0.0.113 (2026-12-22)
+## v0.0.112 (2026-12-22)
 
 * **Breaking:** [Reject `None` on dump in `mr.nuked` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/339)
   * `None` in a field whose type is not optional raises `ValidationError`: `Missing data for required field.`, or `Field may not be null.` with `NoneValueHandling.INCLUDE`. Before, `mr.nuked.dump` left the field out or dumped `null`. A field with a default is still left out without `INCLUDE`.
