@@ -229,7 +229,8 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
         decimal_places: int | None,
     ) -> dict[str, Any]:
         members = [a for a in get_args(union_type) if a is not type(None)]
-        last_error: Exception | None = None
+        invalid_type_error: Exception | None = None
+        validation_error: Exception | None = None
         for member in members:
             try:
                 return dump_v3(
@@ -239,9 +240,11 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
                     none_value_handling=none_value_handling,
                     decimal_places=decimal_places,
                 )
-            except (m.ValidationError, ValueError) as e:
-                last_error = e
-        raise last_error  # ty: ignore[invalid-raise]
+            except m.ValidationError as e:
+                validation_error = e
+            except ValueError as e:
+                invalid_type_error = e
+        raise validation_error or invalid_type_error  # ty: ignore[invalid-raise]
 
     dump_impl = dump_v3
 
@@ -270,7 +273,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
                 for item in data
             ]
         data_schema = schema_v3(
-            get_dump_type(unwrapped, data[0]),
+            get_dump_type(cls, data[0]),
             many=True,
             naming_case=naming_case,
             none_value_handling=none_value_handling,
@@ -445,7 +448,8 @@ else:
         decimal_places: int | None,
     ) -> dict[str, Any]:
         members = [a for a in get_args(union_type) if a is not type(None)]
-        last_error: Exception | None = None
+        invalid_type_error: Exception | None = None
+        validation_error: Exception | None = None
         for member in members:
             try:
                 return dump_v2(
@@ -455,9 +459,11 @@ else:
                     none_value_handling=none_value_handling,
                     decimal_places=decimal_places,
                 )
-            except (m.ValidationError, ValueError) as e:
-                last_error = e
-        raise last_error  # ty: ignore[invalid-raise]
+            except m.ValidationError as e:
+                validation_error = e
+            except ValueError as e:
+                invalid_type_error = e
+        raise validation_error or invalid_type_error  # ty: ignore[invalid-raise]
 
     dump_impl = dump_v2
 
@@ -486,7 +492,7 @@ else:
                 for item in data
             ]
         data_schema = schema_v2(
-            get_dump_type(unwrapped, data[0]),
+            get_dump_type(cls, data[0]),
             many=True,
             naming_case=naming_case,
             none_value_handling=none_value_handling,

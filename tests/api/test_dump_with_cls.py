@@ -24,6 +24,7 @@ from .conftest import (
 
 type UnionAlias = Value1 | SimpleTypes
 type NestedUnionAlias = UnionAlias | RegularGeneric[int]
+type NoneAlias = None
 
 
 def _make_regular_generic[TValue](value: TValue) -> RegularGeneric[TValue]:
@@ -176,6 +177,15 @@ class TestMarshmallowDumpWithClsDump:
                 f"cls={RegularGeneric} is not subscripted version of {RegularGeneric}",
                 id="union_unsubscripted",
             ),
+            pytest.param(
+                NoneAlias, Value1(v1="a"), f"cls=NoneAlias is invalid, actual type is {Value1}", id="none_alias"
+            ),
+            pytest.param(
+                Value1 | NoneAlias,
+                SimpleTypes(name="John", age=30),
+                f"cls=NoneAlias is invalid, actual type is {SimpleTypes}",
+                id="union_none_alias",
+            ),
         ],
     )
     def test_invalid(self, cls: Any, obj: Any, error: str) -> None:
@@ -183,8 +193,11 @@ class TestMarshmallowDumpWithClsDump:
             mr.dump(cls, obj)
         assert exc_info.value.args == (error,)
 
-    def test_invalid_value_in_union(self) -> None:
-        cls: Any = Value1 | RegularGeneric[int]
+    @pytest.mark.parametrize(
+        "cls",
+        [pytest.param(Value1 | RegularGeneric[int], id="last"), pytest.param(RegularGeneric[int] | Value1, id="first")],
+    )
+    def test_invalid_value_in_union(self, cls: Any) -> None:
         with pytest.raises(marshmallow.ValidationError):
             mr.dump(cls, RegularGeneric[str](value="a"))
 
@@ -217,6 +230,12 @@ class TestDumpManyWithClsDump:
     def test_base_class(self) -> None:
         result = mr.dump_many(Value1, [Value2(v1="a", v2="b"), Value1(v1="c")])
         assert result == [{"v1": "a"}, {"v1": "c"}]
+
+    @pytest.mark.parametrize("cls", [Value1, NoneAlias])
+    def test_invalid(self, cls: Any) -> None:
+        with pytest.raises(ValueError) as exc_info:
+            mr.dump_many(cls, [SimpleTypes(name="John", age=30)])
+        assert exc_info.value.args == (f"{cls=} is invalid, actual type is {SimpleTypes}",)
 
     def test_union_invalid(self) -> None:
         cls: Any = Value1 | SimpleTypes

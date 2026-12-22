@@ -93,9 +93,9 @@ def get_dump_type(cls: type | None, data: Any) -> type:
 
     ``data`` must be an instance of ``cls`` or of its subclass, which is dumped with the fields of ``cls`` only.
     """
-    unwrapped = unwrap_type_alias(cls)
-    if unwrapped is None:
+    if cls is None:
         return get_dataclass_type(data)
+    unwrapped = unwrap_type_alias(cls)
     if (get_origin(unwrapped) or unwrapped) not in type(data).__mro__:
         raise ValueError(f"{cls=} is invalid, actual type is {type(data)}")
     if _is_unsubscripted_type(unwrapped):
