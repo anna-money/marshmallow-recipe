@@ -30,6 +30,25 @@ def is_union_type(t: Any) -> bool:
     return isinstance(t, types.UnionType) or get_origin(t) is Union
 
 
+def get_dataclass_union_members(t: Any) -> list[Any]:
+    """Return the members of the union ``t`` except ``None``, with type aliases unwrapped and nested unions flattened.
+
+    Raise unless every member is a dataclass, subscripted if it is generic.
+    """
+    members = []
+    for member in get_args(t):
+        unwrapped = unwrap_type_alias(member)
+        if is_union_type(unwrapped):
+            members.extend(get_dataclass_union_members(unwrapped))
+        elif unwrapped is not types.NoneType:
+            if not dataclasses.is_dataclass(get_origin(unwrapped) or unwrapped):
+                raise ValueError(f"{member} is not a dataclass")
+            if _is_unsubscripted_type(unwrapped):
+                raise ValueError(f"{member} is not subscripted")
+            members.append(unwrapped)
+    return members
+
+
 _DICT_KEY_TYPES: frozenset[type] = frozenset(
     {bool, bytes, datetime.date, datetime.datetime, datetime.time, decimal.Decimal, float, int, str, uuid.UUID}
 )
@@ -74,26 +93,33 @@ def validate_dict_key_type(t: Any) -> None:
     raise ValueError(f"Unsupported dict key {t=}")
 
 
-def extract_type(data: Any, cls: type | None) -> type:
-    if cls is not None:
-        cls = unwrap_type_alias(cls)
-        if is_union_type(cls):
-            cls = None
+def get_dataclass_type(data: Any) -> type:
+    """Return ``type(data)``, raising unless it is a non-generic dataclass.
 
-    data_type = _get_orig_class(data) or type(data)
-
-    if not _is_unsubscripted_type(data_type):
-        if cls and data_type != cls:
-            raise ValueError(f"{cls=} is invalid but can be removed, actual type is {data_type}")
-        return data_type
-
-    if not cls:
-        raise ValueError(f"Explicit cls required for unsubscripted type {data_type}")
-
-    if _is_unsubscripted_type(cls) or get_origin(cls) != data_type:
-        raise ValueError(f"{cls=} is not subscripted version of {data_type}")
-
+    A generic dataclass is always rejected: whether its instance remembers the type arguments
+    depends on ``slots``, ``frozen`` and on how the instance was created.
+    """
+    cls = type(data)
+    if not dataclasses.is_dataclass(cls):
+        raise ValueError(f"{cls} is not a dataclass")
+    if _is_unsubscripted_type(cls):
+        raise ValueError(f"Explicit cls required for unsubscripted type {cls}")
     return cls
+
+
+def get_dump_type(cls: type | None, data: Any) -> type:
+    """Return the type to dump ``data`` as: ``cls`` if it is given, the type of ``data`` otherwise.
+
+    ``data`` must be an instance of ``cls`` or of its subclass, which is dumped with the fields of ``cls`` only.
+    """
+    if cls is None:
+        return get_dataclass_type(data)
+    unwrapped = unwrap_type_alias(cls)
+    if (get_origin(unwrapped) or unwrapped) not in type(data).__mro__:
+        raise ValueError(f"{cls=} is invalid, actual type is {type(data)}")
+    if _is_unsubscripted_type(unwrapped):
+        raise ValueError(f"{cls=} is not subscripted version of {type(data)}")
+    return unwrapped
 
 
 def get_fields_type_map(cls: type) -> FieldsTypeMap:
@@ -187,10 +213,6 @@ def _build_class_type_var_map(t: TypeLike, class_type_var_map: ClassTypeVarMap) 
 
 def _is_unsubscripted_type(t: TypeLike) -> bool:
     return bool(_get_params(t)) or any(_is_unsubscripted_type(arg) for arg in get_args(t) or [])
-
-
-def _get_orig_class(t: Any) -> type | None:
-    return getattr(t, "__orig_class__", None)
 
 
 def _get_params(t: Any) -> tuple[TypeLike, ...] | None:

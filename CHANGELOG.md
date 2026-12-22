@@ -1,3 +1,10 @@
+## v0.0.113 (2026-12-22)
+
+* [Support `mr.nuked.dump(obj)` without the type for non-generic dataclasses, as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/323)
+  * **Breaking:** `mr.dump` and `mr.dump_many` require the type for a generic dataclass: `mr.dump(Page[int], page)`; before, they could sometimes take it from the instance.
+  * **Breaking:** `mr.dump(cls, obj)` dumps `obj` as `cls`, as `mr.nuked.dump` does: an instance of a subclass with the fields of `cls` only, and a union as the first member that accepts `obj`; before, the former raised `ValueError` and the latter was ignored.
+
+
 ## v0.0.111 (2026-11-26)
 
 * [Load an absent `Any` field as `None` in nuked](https://github.com/anna-money/marshmallow-recipe/pull/337)
