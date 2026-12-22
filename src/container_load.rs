@@ -4,11 +4,12 @@ use pyo3::types::{PyDict, PyFrozenSet, PyList, PyMapping, PySet, PyString, PyTup
 use smallbitvec::SmallBitVec;
 
 use crate::container::{
-    DataclassContainer, DataclassField, DataclassRegistry, FieldCommon, FieldContainer,
-    LoadStrategy, TypeContainer,
+    DataclassContainer, DataclassField, DataclassRegistry, FieldContainer, LoadStrategy,
+    TypeContainer,
 };
 use crate::error::{
-    SerializationError, accumulate_entry_error, accumulate_error, pyerrors_to_serialization_error,
+    SerializationError, accumulate_entry_error, accumulate_error, null_error, push_required_error,
+    pyerrors_to_serialization_error,
 };
 use crate::fields::{
     any, bool_literal, bool_type, bytes, collection, date, datetime, decimal, dict, float_type,
@@ -48,17 +49,10 @@ impl FieldContainer {
         let common = self.common();
 
         if value.is_none() {
-            if common.optional || matches!(self, Self::Any { .. }) {
+            if self.is_nullable() {
                 return Ok(py.None());
             }
-            return Err(common.none_error.as_ref().map_or_else(
-                || {
-                    SerializationError::Single(
-                        intern!(py, "Field may not be null.").clone().unbind(),
-                    )
-                },
-                |s| SerializationError::Single(s.clone_ref(py)),
-            ));
+            return Err(null_error(py, common));
         }
 
         let loaded = match self {
@@ -665,7 +659,7 @@ fn get_default_value(
     if let Some(ref value) = common.default_value {
         return Ok(Some(value.clone_ref(py)));
     }
-    Ok((common.optional || matches!(field, FieldContainer::Any { .. })).then(|| py.None()))
+    Ok(field.is_nullable().then(|| py.None()))
 }
 
 fn apply_validate(
@@ -678,20 +672,6 @@ fn apply_validate(
     }
 
     Ok(value)
-}
-
-fn push_required_error<'py>(
-    py: Python<'py>,
-    errors: &mut Option<Bound<'py, PyDict>>,
-    name: &Bound<'py, PyString>,
-    common: &FieldCommon,
-) {
-    let err_list = common.required_error.as_ref().map_or_else(
-        || PyList::new(py, [intern!(py, "Missing data for required field.")]).unwrap(),
-        |s| PyList::new(py, [s.bind(py)]).unwrap(),
-    );
-    let err_dict = errors.get_or_insert_with(|| PyDict::new(py));
-    let _ = err_dict.set_item(name, err_list);
 }
 
 impl TypeContainer {

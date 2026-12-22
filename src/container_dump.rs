@@ -4,7 +4,8 @@ use pyo3::types::{PyDict, PyList};
 
 use crate::container::{DataclassContainer, DataclassRegistry, FieldContainer, TypeContainer};
 use crate::error::{
-    SerializationError, accumulate_entry_error, accumulate_error, pyerrors_to_serialization_error,
+    SerializationError, accumulate_entry_error, accumulate_error, null_error, push_required_error,
+    pyerrors_to_serialization_error,
 };
 use crate::fields::{
     any, bool_literal, bool_type, bytes, collection, date, datetime, decimal, dict, float_type,
@@ -20,11 +21,15 @@ impl FieldContainer {
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();
+        let common = self.common();
+
         if value.is_none() {
-            return Ok(py.None());
+            if self.is_nullable() {
+                return Ok(py.None());
+            }
+            return Err(null_error(py, common));
         }
 
-        let common = self.common();
         if let Some(ref validator) = common.validator
             && let Ok(Some(err_list)) = call_validator(py, validator, value)
         {
@@ -207,26 +212,28 @@ impl DataclassContainer {
             };
 
             if py_value.is(missing_sentinel.as_any()) || (py_value.is_none() && self.ignore_none) {
+                if dc_field.field.is_required() {
+                    push_required_error(
+                        py,
+                        &mut errors,
+                        dc_field.data_key_interned.bind(py),
+                        dc_field.field.common(),
+                    );
+                }
                 continue;
             }
 
-            if py_value.is_none() {
-                result
-                    .set_item(dc_field.data_key_interned.bind(py), py.None())
-                    .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
-            } else {
-                match dc_field.field.dump_to_py(registry, &py_value) {
-                    Ok(dumped) => {
-                        if dumped.is_none(py) && self.ignore_none {
-                            continue;
-                        }
-                        result
-                            .set_item(dc_field.data_key_interned.bind(py), dumped)
-                            .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
+            match dc_field.field.dump_to_py(registry, &py_value) {
+                Ok(dumped) => {
+                    if dumped.is_none(py) && self.ignore_none {
+                        continue;
                     }
-                    Err(ref e) => {
-                        accumulate_error(py, &mut errors, dc_field.data_key_interned.bind(py), e);
-                    }
+                    result
+                        .set_item(dc_field.data_key_interned.bind(py), dumped)
+                        .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
+                }
+                Err(ref e) => {
+                    accumulate_error(py, &mut errors, dc_field.data_key_interned.bind(py), e);
                 }
             }
         }
@@ -249,12 +256,7 @@ impl TypeContainer {
 
         match self {
             Self::Dataclass(idx) => registry.get(*idx).dump_to_py(registry, value),
-            Self::Primitive(p) => {
-                if value.is_none() {
-                    return Ok(py.None());
-                }
-                p.field.dump_to_py(registry, value)
-            }
+            Self::Primitive(p) => p.field.dump_to_py(registry, value),
             Self::List { item } => {
                 let list = value.cast::<PyList>().map_err(|_| {
                     SerializationError::Single(intern!(py, "Expected a list").clone().unbind())
