@@ -2,11 +2,11 @@
 
 * **Breaking:** [Reject `None` on dump in `mr.nuked` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/339)
   * `None` in a field whose type is not optional raises `ValidationError`: `Missing data for required field.`, or `Field may not be null.` with `NoneValueHandling.INCLUDE`. Before, `mr.nuked.dump` left the field out or dumped `null`. A field with a default is still left out without `INCLUDE`.
-  * `None` as a collection item, a `dict` value or a typed `dict` key raises `Field may not be null.` when its type is not optional, and so does `None` or a collection at the root: `mr.nuked.dump(int, None)`, `mr.nuked.dump(list[int], [None])`. Before, it was dumped as `null`.
+  * `None` as a collection item, a `dict` value or a typed `dict` key raises `Field may not be null.` when its type is not optional, and so does `None` or a collection at the root: `mr.nuked.dump(int, None)`, `mr.nuked.dump(list[int], [None])`; for a union at the root the message is `Value does not match any union variant`. Before, it was dumped as `null`.
   * `mr.nuked.schema(cls).dump` follows the same rules.
   * `mr.MISSING` in a field without a default raises `Missing data for required field.`; before, the field was left out.
   * `validate_item` is not called for `None` on dump, as on load.
-  * An invalid instance of a subclass is not dumped as its base class in a union: for `Child | Base`, a `Child` with an invalid field raises `ValidationError`; before, it was dumped with the fields of `Base` only.
+  * Once a dataclass in a union rejects its own instance, only the same class and its subclasses are tried: for `Child | Base`, a `Child` with an invalid field raises `ValidationError` instead of being dumped as `Base` without the fields of `Child`. Dataclasses inside other members, as in `list[Child] | list[Base]`, are not covered.
   * A field declared as `value: int = None` loads as `None` when it is absent; before, `mr.nuked.load` raised `Missing data for required field.`
   * `Annotated[Alias, ...]` with `type Alias = int | str | None` is optional on load and dump.
 

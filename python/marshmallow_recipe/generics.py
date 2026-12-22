@@ -30,6 +30,15 @@ def is_union_type(t: Any) -> bool:
     return isinstance(t, types.UnionType) or get_origin(t) is Union
 
 
+def get_union_members(t: Any) -> list[Any]:
+    """Return the members of the union ``t`` with the unions behind type aliases flattened."""
+    members = []
+    for member in get_args(t):
+        unwrapped = unwrap_type_alias(member)
+        members.extend(get_union_members(unwrapped) if is_union_type(unwrapped) else [member])
+    return members
+
+
 _DICT_KEY_TYPES: frozenset[type] = frozenset(
     {bool, bytes, datetime.date, datetime.datetime, datetime.time, decimal.Decimal, float, int, str, uuid.UUID}
 )
