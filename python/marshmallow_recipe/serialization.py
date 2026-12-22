@@ -6,7 +6,7 @@ from typing import Any, ClassVar, Protocol, get_args, overload
 import marshmallow as m
 
 from .bake import bake_schema
-from .generics import extract_type, is_union_type, unwrap_type_alias
+from .generics import get_dump_type, is_union_type, unwrap_type_alias
 from .missing import MISSING
 from .naming_case import NamingCase
 from .options import NoneValueHandling
@@ -201,7 +201,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
     ) -> dict[str, Any]:
         validate_decimal_places(decimal_places)
         data_schema = schema_v3(
-            extract_type(data, cls),
+            get_dump_type(cls, data),
             naming_case=naming_case,
             none_value_handling=none_value_handling,
             decimal_places=decimal_places,
@@ -238,7 +238,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
                 for item in data
             ]
         data_schema = schema_v3(
-            extract_type(data[0], unwrapped),
+            get_dump_type(unwrapped, data[0]),
             many=True,
             naming_case=naming_case,
             none_value_handling=none_value_handling,
@@ -383,7 +383,7 @@ else:
     ) -> dict[str, Any]:
         validate_decimal_places(decimal_places)
         data_schema = schema_v2(
-            extract_type(data, cls),
+            get_dump_type(cls, data),
             naming_case=naming_case,
             none_value_handling=none_value_handling,
             decimal_places=decimal_places,
@@ -422,7 +422,7 @@ else:
                 for item in data
             ]
         data_schema = schema_v2(
-            extract_type(data[0], unwrapped),
+            get_dump_type(unwrapped, data[0]),
             many=True,
             naming_case=naming_case,
             none_value_handling=none_value_handling,
@@ -467,7 +467,7 @@ def dump(*args: Any, **kwargs: Any) -> dict[str, Any]:
     """Serialize a dataclass instance to a dict.
 
     Args:
-        cls: Dataclass type. Required for generics, optional otherwise.
+        cls: Dataclass type. Required for generic dataclasses, optional otherwise.
         data: Dataclass instance to serialize.
         naming_case: Convert field names. Use ``mr.CAMEL_CASE``,
             ``mr.CAPITAL_CAMEL_CASE``, or ``mr.UPPER_SNAKE_CASE``.
@@ -479,6 +479,7 @@ def dump(*args: Any, **kwargs: Any) -> dict[str, Any]:
         Serialized dict.
 
     Raises:
+        ValueError: If ``cls`` is omitted and ``data`` is not an instance of a non-generic dataclass.
         marshmallow.ValidationError: On invalid data.
     """
     if len(args) == 1:
@@ -513,8 +514,8 @@ def dump_many(*args: Any, **kwargs: Any) -> list[dict[str, Any]]:
     """Serialize a list of dataclass instances to a list of dicts.
 
     Args:
-        cls: Dataclass type. Required for generics, optional otherwise.
-        data: List of dataclass instances to serialize.
+        cls: Dataclass type. Required for generic dataclasses, optional otherwise.
+        data: List of dataclass instances to serialize. Without ``cls`` all of them are dumped as the type of the first.
         naming_case: Convert field names. Use ``mr.CAMEL_CASE``,
             ``mr.CAPITAL_CAMEL_CASE``, or ``mr.UPPER_SNAKE_CASE``.
         none_value_handling: Controls None field output.
@@ -525,6 +526,7 @@ def dump_many(*args: Any, **kwargs: Any) -> list[dict[str, Any]]:
         List of serialized dicts.
 
     Raises:
+        ValueError: If ``cls`` is omitted and the first item is not an instance of a non-generic dataclass.
         marshmallow.ValidationError: On invalid data.
     """
     if len(args) == 1:

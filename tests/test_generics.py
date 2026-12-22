@@ -1,16 +1,14 @@
 import dataclasses
 from collections.abc import Iterable
-from contextlib import nullcontext as does_not_raise
-from typing import Annotated, Any, ContextManager, Generic, TypeVar, Union
-from unittest.mock import ANY
+from typing import Annotated, Any, Generic, TypeVar, Union
 
 import pytest
 
 from marshmallow_recipe.generics import (
     TypeVarMap,
     build_subscripted_type,
-    extract_type,
     get_class_type_var_map,
+    get_dump_type,
     get_fields_class_map,
     get_fields_type_map,
 )
@@ -33,7 +31,17 @@ class NonGeneric:
 
 
 @dataclasses.dataclass()
+class NonGenericChild(NonGeneric):
+    pass
+
+
+@dataclasses.dataclass()
 class RegularGeneric(Generic[T]):
+    pass
+
+
+@dataclasses.dataclass()
+class ConcreteChild(RegularGeneric[int]):
     pass
 
 
@@ -42,8 +50,13 @@ class FrozenGeneric(Generic[T]):
     pass
 
 
-def e(match: str) -> ContextManager:
-    return pytest.raises(ValueError, match=match)
+def make_regular_generic[TValue](_: type[TValue]) -> RegularGeneric[TValue]:
+    return RegularGeneric[TValue]()
+
+
+type NonGenericAlias = NonGeneric
+type NonGenericUnionAlias = NonGeneric | OtherType
+type RegularGenericAlias = RegularGeneric[int]
 
 
 def type_vars(type_var_map: dict[Any, Any]) -> set[Any]:
@@ -51,38 +64,70 @@ def type_vars(type_var_map: dict[Any, Any]) -> set[Any]:
 
 
 @pytest.mark.parametrize(
-    "data, cls, expected, context",
+    "data, cls, expected",
     [
-        (1, None, int, does_not_raise()),
-        (1, int, int, does_not_raise()),
-        (1, OtherType, ANY, e("OtherType'> is invalid but can be removed, actual type is <class 'int'>")),
-        (NonGeneric(), None, NonGeneric, does_not_raise()),
-        (NonGeneric(), NonGeneric, NonGeneric, does_not_raise()),
-        (NonGeneric(), OtherType, ANY, e("OtherType'> is invalid but can be removed, actual type is <class 'tests")),
-        (RegularGeneric(), None, ANY, e("Explicit cls required for unsubscripted type <class 'tests")),
-        (RegularGeneric(), RegularGeneric, ANY, e("RegularGeneric'> is not subscripted version of <class 'tests")),
-        (RegularGeneric(), RegularGeneric[int], RegularGeneric[int], does_not_raise()),
-        (RegularGeneric[int](), None, RegularGeneric[int], does_not_raise()),
-        (RegularGeneric[int](), RegularGeneric[int], RegularGeneric[int], does_not_raise()),
-        (RegularGeneric[int](), RegularGeneric[str], ANY, e("str] is invalid but can be removed, actual type is")),
-        (RegularGeneric[int](), RegularGeneric, ANY, e("RegularGeneric'> is invalid but can be removed, actual type")),
-        (RegularGeneric[RegularGeneric[int]](), RegularGeneric[RegularGeneric[str]], ANY, e("str]] is invalid but")),
-        (RegularGeneric[int](), OtherType, ANY, e("OtherType'> is invalid but can be removed, actual type is tests")),
-        (FrozenGeneric[int](), None, ANY, e("Explicit cls required for unsubscripted type <class")),
-        (FrozenGeneric[int](), FrozenGeneric[str], FrozenGeneric[str], does_not_raise()),
-        (FrozenGeneric(), FrozenGeneric[int], FrozenGeneric[int], does_not_raise()),
-        (FrozenGeneric(), FrozenGeneric[list], FrozenGeneric[list], does_not_raise()),
-        (FrozenGeneric(), FrozenGeneric[dict], FrozenGeneric[dict], does_not_raise()),
-        (FrozenGeneric(), FrozenGeneric[FrozenGeneric[str]], FrozenGeneric[FrozenGeneric[str]], does_not_raise()),
-        (FrozenGeneric(), FrozenGeneric, ANY, e("FrozenGeneric'> is not subscripted version of <class 'tests")),
-        (FrozenGeneric(), FrozenGeneric[FrozenGeneric], ANY, e("FrozenGeneric] is not subscripted version of")),
-        (FrozenGeneric(), OtherType, ANY, e("OtherType'> is not subscripted version of <class 'tests")),
+        (1, int, int),
+        (NonGeneric(), None, NonGeneric),
+        (NonGeneric(), NonGeneric, NonGeneric),
+        (NonGeneric(), NonGenericAlias, NonGeneric),
+        (NonGeneric(), NonGeneric | OtherType, NonGeneric),
+        (NonGeneric(), NonGenericUnionAlias, NonGeneric),
+        (NonGenericChild(), None, NonGenericChild),
+        (NonGenericChild(), NonGenericChild, NonGenericChild),
+        (ConcreteChild(), None, ConcreteChild),
+        (ConcreteChild(), ConcreteChild, ConcreteChild),
+        (RegularGeneric(), RegularGeneric[int], RegularGeneric[int]),
+        (RegularGeneric(), RegularGenericAlias, RegularGeneric[int]),
+        (RegularGeneric[int](), RegularGeneric[int], RegularGeneric[int]),
+        (RegularGeneric[int](), RegularGeneric[str], RegularGeneric[str]),
+        (make_regular_generic(int), RegularGeneric[int], RegularGeneric[int]),
+        (FrozenGeneric(), FrozenGeneric[int], FrozenGeneric[int]),
+        (FrozenGeneric(), FrozenGeneric[list], FrozenGeneric[list]),
+        (FrozenGeneric(), FrozenGeneric[dict], FrozenGeneric[dict]),
+        (FrozenGeneric(), FrozenGeneric[FrozenGeneric[str]], FrozenGeneric[FrozenGeneric[str]]),
+        (FrozenGeneric[int](), FrozenGeneric[str], FrozenGeneric[str]),
     ],
 )
-def test_extract_type(data: Any, cls: type, expected: type, context: ContextManager) -> None:
-    with context:
-        actual = extract_type(data, cls)
-        assert actual == expected
+def test_get_dump_type(data: Any, cls: Any, expected: Any) -> None:
+    assert get_dump_type(cls, data) == expected
+
+
+@pytest.mark.parametrize(
+    "data, cls, error",
+    [
+        (1, None, f"{int} is not a dataclass"),
+        (1, int | str, f"{int} is not a dataclass"),
+        (None, None, f"{type(None)} is not a dataclass"),
+        (NonGeneric, None, f"{type} is not a dataclass"),
+        (1, OtherType, f"cls={OtherType} is invalid, actual type is {int}"),
+        (NonGeneric(), OtherType, f"cls={OtherType} is invalid, actual type is {NonGeneric}"),
+        (NonGenericChild(), NonGeneric, f"cls={NonGeneric} is invalid, actual type is {NonGenericChild}"),
+        (NonGenericChild(), NonGenericAlias, f"cls=NonGenericAlias is invalid, actual type is {NonGenericChild}"),
+        (ConcreteChild(), RegularGeneric[int], f"cls={RegularGeneric[int]} is invalid, actual type is {ConcreteChild}"),
+        (RegularGeneric(), None, f"Explicit cls required for unsubscripted type {RegularGeneric}"),
+        (RegularGeneric[int](), None, f"Explicit cls required for unsubscripted type {RegularGeneric}"),
+        (
+            RegularGeneric[int](),
+            RegularGeneric[int] | OtherType,
+            f"Explicit cls required for unsubscripted type {RegularGeneric}",
+        ),
+        (RegularGeneric[int](), OtherType, f"cls={OtherType} is invalid, actual type is {RegularGeneric}"),
+        (RegularGeneric(), RegularGeneric, f"cls={RegularGeneric} is not subscripted version of {RegularGeneric}"),
+        (RegularGeneric[int](), RegularGeneric, f"cls={RegularGeneric} is not subscripted version of {RegularGeneric}"),
+        (FrozenGeneric[int](), None, f"Explicit cls required for unsubscripted type {FrozenGeneric}"),
+        (FrozenGeneric(), FrozenGeneric, f"cls={FrozenGeneric} is not subscripted version of {FrozenGeneric}"),
+        (
+            FrozenGeneric(),
+            FrozenGeneric[FrozenGeneric],
+            f"cls={FrozenGeneric[FrozenGeneric]} is not subscripted version of {FrozenGeneric}",
+        ),
+        (FrozenGeneric(), OtherType, f"cls={OtherType} is invalid, actual type is {FrozenGeneric}"),
+    ],
+)
+def test_get_dump_type_invalid(data: Any, cls: Any, error: str) -> None:
+    with pytest.raises(ValueError) as exc_info:
+        get_dump_type(cls, data)
+    assert exc_info.value.args == (error,)
 
 
 def test_get_fields_type_map_with_field_override() -> None:

@@ -1,3 +1,13 @@
+## v0.0.112 (2026-12-22)
+
+* [Dump a non-generic dataclass without the type in `mr.nuked`](https://github.com/anna-money/marshmallow-recipe/pull/323): `mr.nuked.dump(obj)` works the same way as `mr.dump(obj)`
+* **Breaking:** [require the type to dump a generic dataclass in `mr.dump` and `mr.dump_many`](https://github.com/anna-money/marshmallow-recipe/pull/323)
+  * `mr.dump(Page[int](...))` and `mr.dump_many([Page[int](...)])` raise `ValueError: Explicit cls required for unsubscripted type ...`; pass the type: `mr.dump(Page[int], page)`. Before, it worked only for a generic dataclass without `slots=True` and `frozen=True`, and only if the instance remembered its type arguments, i.e. was created as `Page[int](...)` or by `mr.load`. The same applies to a union: pass `Page[int]` instead of `User | Page[int]`.
+  * The passed type is used as is: `mr.dump(Page[str], Page[int](...))` dumps as `Page[str]`, as it did for a generic dataclass with `slots=True` or `frozen=True`; before, it raised `ValueError` for the others.
+  * The error for a wrong type is now `cls=... is invalid, actual type is ...`, without `but can be removed`.
+  * Non-generic dataclasses are not affected, including the ones with generic fields and the ones inherited from `Page[int]`.
+
+
 ## v0.0.111 (2026-11-26)
 
 * [Load an absent `Any` field as `None` in nuked](https://github.com/anna-money/marshmallow-recipe/pull/337)
