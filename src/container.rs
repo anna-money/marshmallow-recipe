@@ -357,6 +357,15 @@ impl FieldContainer {
         }
     }
 
+    pub fn dataclass<'a>(&self, registry: &'a DataclassRegistry) -> Option<&'a Py<PyAny>> {
+        match self {
+            Self::Nested {
+                dataclass_index, ..
+            } => Some(&registry.get(*dataclass_index).cls),
+            _ => None,
+        }
+    }
+
     pub fn is_nullable(&self) -> bool {
         self.common().optional || matches!(self, Self::Any { .. })
     }

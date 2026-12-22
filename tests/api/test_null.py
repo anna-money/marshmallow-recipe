@@ -29,6 +29,7 @@ NULL_ERROR = "Field may not be null."
 UserId = NewType("UserId", int)
 type IntAlias = int
 type OptionalIntAlias = int | None
+type OptionalUnionAlias = int | str | None
 
 NOT_NULLABLE_TYPES: list[Any] = [
     str,
@@ -66,6 +67,7 @@ NULLABLE_TYPES: list[Any] = [
     list[int] | None,
     OptionalIntAlias,
     Annotated[int | None, mr.meta(validate=lambda x: x > 0)],
+    Annotated[OptionalUnionAlias, mr.meta(description="id")],
 ]
 
 
@@ -77,6 +79,11 @@ class WithItemValidation:
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class WithOptionalItemValidation:
     items: list[int | None] = dataclasses.field(metadata=mr.list_meta(validate_item=lambda x: x is not None and x > 0))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class WithDefaultFactory:
+    value: list[int] = dataclasses.field(default_factory=list)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -129,12 +136,12 @@ class TestNullDump:
             impl.dump(ValueOf[int], obj, none_value_handling=none_value_handling)
         assert exc.value.messages == {"value": [REQUIRED_ERROR]}
 
-    @pytest.mark.parametrize("cls", [WithIntDefault, WithIntDefaultNone])
+    @pytest.mark.parametrize("cls", [WithIntDefault, WithIntDefaultNone, WithDefaultFactory])
     def test_default(self, impl: Serializer, cls: Any) -> None:
         result = impl.dump(cls, cls(value=None))
         assert result == b"{}"
 
-    @pytest.mark.parametrize("cls", [WithIntDefault, WithIntDefaultNone])
+    @pytest.mark.parametrize("cls", [WithIntDefault, WithIntDefaultNone, WithDefaultFactory])
     def test_default_include(self, impl: Serializer, cls: Any) -> None:
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(cls, cls(value=None), none_value_handling=mr.NoneValueHandling.INCLUDE)
@@ -196,6 +203,10 @@ class TestNullDump:
     def test_nullable_item(self, impl: Serializer, value_type: Any, value: Any, expected: bytes) -> None:
         result = impl.dump(ValueOf[value_type], ValueOf[Any](value=value))
         assert result == expected
+
+    def test_dict_key(self, impl: Serializer) -> None:
+        with pytest.raises(marshmallow.ValidationError):
+            impl.dump(ValueOf[dict[int, int]], ValueOf[Any](value={None: 1}))
 
     def test_item_validation(self, impl: Serializer) -> None:
         cls: Any = WithItemValidation
