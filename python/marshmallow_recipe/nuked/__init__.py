@@ -29,7 +29,7 @@ import marshmallow
 
 from .. import NamingCase, _nuked as nuked  # ty: ignore[missing-module-member]
 from ..bake import bake_schema
-from ..generics import get_fields_type_map, subscript_with_any, validate_dict_key_type
+from ..generics import get_fields_type_map, subscript_with_any, unwrap_type_alias, validate_dict_key_type
 from ..hooks import get_pre_loads
 from ..missing import MISSING
 from ..options import NoneValueHandling, try_get_options_for
@@ -576,6 +576,7 @@ class _BuildContext:
                         field_max_length = arg["max_length"]
                     if "max_length_error" in arg:
                         field_max_length_error = arg["max_length_error"]
+            field_type = unwrap_type_alias(field_type)
             origin = get_origin(field_type)
             args = get_args(field_type)
 

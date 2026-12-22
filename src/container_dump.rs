@@ -364,18 +364,15 @@ impl TypeContainer {
                     .map(|l| l.into_any().unbind())
                     .map_err(|e| SerializationError::simple(py, &e.to_string()))
             }
-            Self::Union { variants } => {
-                for variant in variants {
-                    if let Ok(result) = variant.dump_to_py(registry, value) {
-                        return Ok(result);
-                    }
-                }
-                Err(SerializationError::Single(
-                    intern!(py, "Value does not match any union variant")
-                        .clone()
-                        .unbind(),
-                ))
-            }
+            Self::Union { variants } => union::dump_first_match(
+                value,
+                variants,
+                |variant| match variant {
+                    Self::Dataclass(idx) => Some(&registry.get(*idx).cls),
+                    _ => None,
+                },
+                |variant| variant.dump_to_py(registry, value),
+            ),
         }
     }
 }
