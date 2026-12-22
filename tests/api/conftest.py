@@ -1106,6 +1106,11 @@ class WithStrStripWhitespaceDefault:
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class WithIntDefaultNone:
+    value: int = None  # ty: ignore[invalid-assignment]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class WithIntDefault:
     value: int = 42
 
