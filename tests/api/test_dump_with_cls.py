@@ -1,3 +1,4 @@
+import decimal
 from typing import Annotated, Any
 
 import marshmallow
@@ -16,6 +17,9 @@ from .conftest import (
     Value1,
     Value2,
     ValueOf,
+    WithDecimal,
+    WithOptional,
+    WithSnakeCase,
 )
 
 type UnionAlias = Value1 | SimpleTypes
@@ -93,6 +97,36 @@ class TestDumpWithClsDump:
         assert result == expected
 
     @pytest.mark.parametrize(
+        ("obj", "kwargs", "expected"),
+        [
+            pytest.param(
+                WithSnakeCase(first_name="John", last_name="Doe", email_address="john@example.com"),
+                {"naming_case": mr.CAMEL_CASE},
+                b'{"firstName":"John","lastName":"Doe","emailAddress":"john@example.com"}',
+                id="naming_case",
+            ),
+            pytest.param(
+                WithOptional(required="x"),
+                {"none_value_handling": mr.NoneValueHandling.INCLUDE},
+                b'{"required":"x","optional_int":null,"optional_str":null}',
+                id="none_value_handling",
+            ),
+            pytest.param(
+                WithDecimal(value=decimal.Decimal("1.234")),
+                {"decimal_places": 3},
+                b'{"value":"1.234"}',
+                id="decimal_places",
+            ),
+        ],
+    )
+    def test_union_parameters(self, impl: Serializer, obj: Any, kwargs: dict[str, Any], expected: bytes) -> None:
+        if not impl.supports_root_type_alias_union:
+            pytest.skip("no root unions")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+        cls: Any = WithSnakeCase | WithOptional | WithDecimal
+        result = impl.dump(cls, obj, **kwargs)
+        assert result == expected
+
+    @pytest.mark.parametrize(
         ("cls", "obj"),
         [
             pytest.param(Value1, User(id=1, name="John", email="john@example.com"), id="other_class"),
@@ -160,6 +194,25 @@ class TestDumpManyWithClsDump:
         cls: Any = Value1 | RegularGeneric[int]
         result = mr.dump_many(cls, [Value1(v1="a"), RegularGeneric[int](value=1), Value2(v1="b", v2="c")])
         assert result == [{"v1": "a"}, {"value": 1}, {"v1": "b"}]
+
+    def test_union_parameters(self) -> None:
+        cls: Any = WithSnakeCase | WithOptional | WithDecimal
+        result = mr.dump_many(
+            cls,
+            [
+                WithSnakeCase(first_name="John", last_name="Doe", email_address="john@example.com"),
+                WithOptional(required="x"),
+                WithDecimal(value=decimal.Decimal("1.234")),
+            ],
+            naming_case=mr.CAMEL_CASE,
+            none_value_handling=mr.NoneValueHandling.INCLUDE,
+            decimal_places=3,
+        )
+        assert result == [
+            {"firstName": "John", "lastName": "Doe", "emailAddress": "john@example.com"},
+            {"required": "x", "optionalInt": None, "optionalStr": None},
+            {"value": "1.234"},
+        ]
 
     def test_base_class(self) -> None:
         result = mr.dump_many(Value1, [Value2(v1="a", v2="b"), Value1(v1="c")])

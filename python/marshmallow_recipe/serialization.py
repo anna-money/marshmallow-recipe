@@ -200,6 +200,15 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
         decimal_places: int | None = MISSING,
     ) -> dict[str, Any]:
         validate_decimal_places(decimal_places)
+        unwrapped = unwrap_type_alias(cls)
+        if is_union_type(unwrapped):
+            return _dump_union_v3(
+                unwrapped,
+                data,
+                naming_case=naming_case,
+                none_value_handling=none_value_handling,
+                decimal_places=decimal_places,
+            )
         data_schema = schema_v3(
             get_dump_type(cls, data),
             naming_case=naming_case,
@@ -210,6 +219,29 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
         if errors := data_schema.validate(dumped):
             raise m.ValidationError(errors)
         return dumped
+
+    def _dump_union_v3(
+        union_type: Any,
+        data: Any,
+        *,
+        naming_case: NamingCase | None,
+        none_value_handling: NoneValueHandling | None,
+        decimal_places: int | None,
+    ) -> dict[str, Any]:
+        members = [a for a in get_args(union_type) if a is not type(None)]
+        last_error: Exception | None = None
+        for member in members:
+            try:
+                return dump_v3(
+                    member,
+                    data,
+                    naming_case=naming_case,
+                    none_value_handling=none_value_handling,
+                    decimal_places=decimal_places,
+                )
+            except (m.ValidationError, ValueError) as e:
+                last_error = e
+        raise last_error  # ty: ignore[invalid-raise]
 
     dump_impl = dump_v3
 
@@ -225,11 +257,11 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
         validate_decimal_places(decimal_places)
         if not data:
             return []
-        unwrapped = unwrap_type_alias(cls) if cls is not None else None
-        if unwrapped is not None and is_union_type(unwrapped):
+        unwrapped = unwrap_type_alias(cls)
+        if is_union_type(unwrapped):
             return [
-                dump_v3(
-                    None,
+                _dump_union_v3(
+                    unwrapped,
                     item,
                     naming_case=naming_case,
                     none_value_handling=none_value_handling,
@@ -382,6 +414,15 @@ else:
         decimal_places: int | None = MISSING,
     ) -> dict[str, Any]:
         validate_decimal_places(decimal_places)
+        unwrapped = unwrap_type_alias(cls)
+        if is_union_type(unwrapped):
+            return _dump_union_v2(
+                unwrapped,
+                data,
+                naming_case=naming_case,
+                none_value_handling=none_value_handling,
+                decimal_places=decimal_places,
+            )
         data_schema = schema_v2(
             get_dump_type(cls, data),
             naming_case=naming_case,
@@ -394,6 +435,29 @@ else:
         if errors := data_schema.validate(dumped):
             raise m.ValidationError(errors)
         return dumped
+
+    def _dump_union_v2(
+        union_type: Any,
+        data: Any,
+        *,
+        naming_case: NamingCase | None,
+        none_value_handling: NoneValueHandling | None,
+        decimal_places: int | None,
+    ) -> dict[str, Any]:
+        members = [a for a in get_args(union_type) if a is not type(None)]
+        last_error: Exception | None = None
+        for member in members:
+            try:
+                return dump_v2(
+                    member,
+                    data,
+                    naming_case=naming_case,
+                    none_value_handling=none_value_handling,
+                    decimal_places=decimal_places,
+                )
+            except (m.ValidationError, ValueError) as e:
+                last_error = e
+        raise last_error  # ty: ignore[invalid-raise]
 
     dump_impl = dump_v2
 
@@ -409,11 +473,11 @@ else:
         validate_decimal_places(decimal_places)
         if not data:
             return []
-        unwrapped = unwrap_type_alias(cls) if cls is not None else None
-        if unwrapped is not None and is_union_type(unwrapped):
+        unwrapped = unwrap_type_alias(cls)
+        if is_union_type(unwrapped):
             return [
-                dump_v2(
-                    None,
+                _dump_union_v2(
+                    unwrapped,
                     item,
                     naming_case=naming_case,
                     none_value_handling=none_value_handling,
@@ -467,7 +531,9 @@ def dump(*args: Any, **kwargs: Any) -> dict[str, Any]:
     """Serialize a dataclass instance to a dict.
 
     Args:
-        cls: Dataclass type. Required for generic dataclasses, optional otherwise.
+        cls: Dataclass type or a union of them. Required for generic dataclasses, optional otherwise.
+            ``data`` is dumped as ``cls``: with the fields of ``cls`` only if ``data`` is an instance of its
+            subclass, as the first member that fits if ``cls`` is a union.
         data: Dataclass instance to serialize.
         naming_case: Convert field names. Use ``mr.CAMEL_CASE``,
             ``mr.CAPITAL_CAMEL_CASE``, or ``mr.UPPER_SNAKE_CASE``.
@@ -479,7 +545,8 @@ def dump(*args: Any, **kwargs: Any) -> dict[str, Any]:
         Serialized dict.
 
     Raises:
-        ValueError: If ``cls`` is omitted and ``data`` is not an instance of a non-generic dataclass.
+        ValueError: If ``data`` is not an instance of ``cls``, or if ``cls`` is omitted and ``data``
+            is not an instance of a non-generic dataclass.
         marshmallow.ValidationError: On invalid data.
     """
     if len(args) == 1:
@@ -514,7 +581,7 @@ def dump_many(*args: Any, **kwargs: Any) -> list[dict[str, Any]]:
     """Serialize a list of dataclass instances to a list of dicts.
 
     Args:
-        cls: Dataclass type. Required for generic dataclasses, optional otherwise.
+        cls: Dataclass type or a union of them, as in ``mr.dump``. Required for generic dataclasses, optional otherwise.
         data: List of dataclass instances to serialize. Without ``cls`` all of them are dumped as the type of the first.
         naming_case: Convert field names. Use ``mr.CAMEL_CASE``,
             ``mr.CAPITAL_CAMEL_CASE``, or ``mr.UPPER_SNAKE_CASE``.
@@ -526,7 +593,8 @@ def dump_many(*args: Any, **kwargs: Any) -> list[dict[str, Any]]:
         List of serialized dicts.
 
     Raises:
-        ValueError: If ``cls`` is omitted and the first item is not an instance of a non-generic dataclass.
+        ValueError: If the first item is not an instance of ``cls``, or if ``cls`` is omitted and the first
+            item is not an instance of a non-generic dataclass. If ``cls`` is a union, every item is checked.
         marshmallow.ValidationError: On invalid data.
     """
     if len(args) == 1:

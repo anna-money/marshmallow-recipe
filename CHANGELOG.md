@@ -2,10 +2,13 @@
 
 * [Dump a non-generic dataclass without the type in `mr.nuked`](https://github.com/anna-money/marshmallow-recipe/pull/323): `mr.nuked.dump(obj)` works the same way as `mr.dump(obj)`
 * **Breaking:** [require the type to dump a generic dataclass in `mr.dump` and `mr.dump_many`](https://github.com/anna-money/marshmallow-recipe/pull/323)
-  * `mr.dump(Page[int](...))` and `mr.dump_many([Page[int](...)])` raise `ValueError: Explicit cls required for unsubscripted type ...`; pass the type: `mr.dump(Page[int], page)`. Before, it worked only for a generic dataclass without `slots=True` and `frozen=True`, and only if the instance remembered its type arguments, i.e. was created as `Page[int](...)` or by `mr.load`. The same applies to a union: pass `Page[int]` instead of `User | Page[int]`.
-  * The passed type is used as is: `mr.dump(Page[str], Page[int](...))` dumps as `Page[str]`, as it did for a generic dataclass with `slots=True` or `frozen=True`; before, it raised `ValueError` for the others.
-  * The error for a wrong type is now `cls=... is invalid, actual type is ...`, without `but can be removed`.
+  * `mr.dump(Page[int](...))` and `mr.dump_many([Page[int](...)])` raise `ValueError: Explicit cls required for unsubscripted type ...`; pass the type: `mr.dump(Page[int], page)`. Before, it worked only for a generic dataclass without `slots=True` and `frozen=True`, and only if the instance remembered its type arguments, i.e. was created as `Page[int](...)` or by `mr.load`.
   * Non-generic dataclasses are not affected, including the ones with generic fields and the ones inherited from `Page[int]`.
+* **Breaking:** [dump as the passed type in `mr.dump` and `mr.dump_many`](https://github.com/anna-money/marshmallow-recipe/pull/323), the same way as `mr.nuked.dump`
+  * `mr.dump(User | Page[int], obj)` tries the members of the union in order and dumps as the first one that fits. Before, the union was ignored and `obj` was dumped as its own type. Now an instance of a class outside the union raises `ValueError`, an instance of a subclass is dumped with the fields of the matching member only, and a generic member works with `slots=True` and `frozen=True` too.
+  * `mr.dump(User, admin)`, where `Admin` is a subclass of `User`, dumps the fields of `User`; before, it raised `ValueError`.
+  * `mr.dump(Page[str], Page[int](...))` dumps as `Page[str]`; before, it raised `ValueError` for a generic dataclass without `slots=True` and `frozen=True`.
+  * The error for a wrong type is now `cls=... is invalid, actual type is ...`, without `but can be removed`.
 
 
 ## v0.0.111 (2026-11-26)

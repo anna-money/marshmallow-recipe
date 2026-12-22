@@ -44,6 +44,7 @@
     "With none_value_handling=INCLUDE, you can distinguish: field not sent (MISSING), field=null (None), field=value",
     "Generic types with TypeVar work: class Container(Generic[T]) with full inheritance support",
     "GENERIC DUMP: Always pass the subscripted type when dumping a generic dataclass - mr.dump(Container[int], obj), mr.dump_many(Container[int], objs), mr.nuked.dump(Container[int], obj); without it ValueError is raised. Non-generic dataclasses don't need the type: mr.dump(obj), mr.nuked.dump(obj)",
+    "DUMP WITH TYPE: The passed type decides what is dumped in both mr.dump and mr.nuked.dump - mr.dump(Base, child) dumps the fields of Base only, mr.dump(A | B, obj) dumps as the first member that fits, so put a subclass before its base class in a union; an instance that doesn't fit is an error",
     "Cyclic/self-referencing structures: Type hints with quotes work: 'ClassName | None' or list['ClassName']",
     "Use @mr.pre_load decorator on static methods to transform data before deserialization",
     "Use mr.add_pre_load(Class, func) to programmatically add pre_load hooks without decorator",

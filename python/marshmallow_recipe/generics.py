@@ -89,16 +89,14 @@ def get_dataclass_type(data: Any) -> type:
 
 
 def get_dump_type(cls: type | None, data: Any) -> type:
-    """Return the type to dump ``data`` as: ``cls`` if it names one type, the type of ``data`` otherwise.
+    """Return the type to dump ``data`` as: ``cls`` if it is given, the type of ``data`` otherwise.
 
-    A union does not say which of its members ``data`` is, so it is treated as an omitted ``cls``.
-    Any other ``cls`` must be the exact type of ``data``: dumping an instance of a subclass as its
-    base class would silently drop the fields the subclass adds.
+    ``data`` must be an instance of ``cls`` or of its subclass, which is dumped with the fields of ``cls`` only.
     """
     unwrapped = unwrap_type_alias(cls)
-    if unwrapped is None or is_union_type(unwrapped):
+    if unwrapped is None:
         return get_dataclass_type(data)
-    if (get_origin(unwrapped) or unwrapped) is not type(data):
+    if (get_origin(unwrapped) or unwrapped) not in type(data).__mro__:
         raise ValueError(f"{cls=} is invalid, actual type is {type(data)}")
     if _is_unsubscripted_type(unwrapped):
         raise ValueError(f"{cls=} is not subscripted version of {type(data)}")
