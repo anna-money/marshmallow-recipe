@@ -237,7 +237,7 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
         validation_error: m.ValidationError | None = None
         for member in get_dataclass_union_members(union_type):
             member_class = get_origin(member) or member
-            if member_class not in type(data).__mro__ or not issubclass(member_class, rejected_by):
+            if member_class not in type(data).__mro__ or rejected_by not in member_class.__mro__:
                 continue
             try:
                 return dump_v3(
@@ -462,7 +462,7 @@ else:
         validation_error: m.ValidationError | None = None
         for member in get_dataclass_union_members(union_type):
             member_class = get_origin(member) or member
-            if member_class not in type(data).__mro__ or not issubclass(member_class, rejected_by):
+            if member_class not in type(data).__mro__ or rejected_by not in member_class.__mro__:
                 continue
             try:
                 return dump_v2(

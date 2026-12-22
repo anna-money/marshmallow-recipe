@@ -1,6 +1,6 @@
 import dataclasses
 import decimal
-from typing import Annotated, Any, NewType
+from typing import Annotated, Any, NewType, Protocol
 
 import marshmallow
 import pytest
@@ -43,6 +43,16 @@ class ChildWithRaisingValidator(Value1):
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class ChildWithUnsupportedField(Value1):
     extra: complex
+
+
+@dataclasses.dataclass(kw_only=True)
+class ProtocolBase(Protocol):  # ty: ignore[invalid-dataclass]
+    value: int
+
+
+@dataclasses.dataclass(kw_only=True)
+class ChildOfProtocol(ProtocolBase):
+    value: str  # ty: ignore[incompatible-attribute-override]
 
 
 @dataclasses.dataclass(kw_only=True)
@@ -122,6 +132,9 @@ class TestDumpWithClsDump:
                 ConcreteChildOfGeneric(value=1, extra="a"),
                 b'{"value":1,"extra":"a"}',
                 id="child_class_after_generic_base_class",
+            ),
+            pytest.param(
+                ProtocolBase | ChildOfProtocol, ChildOfProtocol(value="a"), b'{"value":"a"}', id="child_of_protocol"
             ),
             pytest.param(UnionAlias, SimpleTypes(name="John", age=30), b'{"name":"John","age":30}', id="alias"),
             pytest.param(
