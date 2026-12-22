@@ -1,4 +1,4 @@
-## v0.0.112 (2026-12-22)
+## v0.0.113 (2026-12-22)
 
 * [Dump a non-generic dataclass without the type in `mr.nuked`](https://github.com/anna-money/marshmallow-recipe/pull/323): `mr.nuked.dump(obj)` takes the type from `obj`, as `mr.dump(obj)` does
 * **Breaking:** [require the type to dump a generic dataclass in `mr.dump` and `mr.dump_many`](https://github.com/anna-money/marshmallow-recipe/pull/323)
