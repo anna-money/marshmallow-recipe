@@ -24,7 +24,7 @@ impl FieldContainer {
         let common = self.common();
 
         if value.is_none() {
-            if self.is_nullable() {
+            if common.optional || matches!(self, Self::Any { .. }) {
                 return Ok(py.None());
             }
             return Err(null_error(py, common));
@@ -212,12 +212,17 @@ impl DataclassContainer {
             };
 
             if py_value.is(missing_sentinel.as_any()) || (py_value.is_none() && self.ignore_none) {
-                if dc_field.field.is_required() {
+                let common = dc_field.field.common();
+                if common.default_value.is_none()
+                    && common.default_factory.is_none()
+                    && !common.optional
+                    && !matches!(dc_field.field, FieldContainer::Any { .. })
+                {
                     push_required_error(
                         py,
                         &mut errors,
                         dc_field.data_key_interned.bind(py),
-                        dc_field.field.common(),
+                        common,
                     );
                 }
                 continue;

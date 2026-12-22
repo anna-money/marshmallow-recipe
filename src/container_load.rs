@@ -49,7 +49,7 @@ impl FieldContainer {
         let common = self.common();
 
         if value.is_none() {
-            if self.is_nullable() {
+            if common.optional || matches!(self, Self::Any { .. }) {
                 return Ok(py.None());
             }
             return Err(null_error(py, common));
@@ -659,7 +659,7 @@ fn get_default_value(
     if let Some(ref value) = common.default_value {
         return Ok(Some(value.clone_ref(py)));
     }
-    Ok(field.is_nullable().then(|| py.None()))
+    Ok((common.optional || matches!(field, FieldContainer::Any { .. })).then(|| py.None()))
 }
 
 fn apply_validate(

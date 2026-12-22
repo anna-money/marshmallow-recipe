@@ -365,15 +365,6 @@ impl FieldContainer {
             _ => None,
         }
     }
-
-    pub fn is_nullable(&self) -> bool {
-        self.common().optional || matches!(self, Self::Any { .. })
-    }
-
-    pub fn is_required(&self) -> bool {
-        let common = self.common();
-        common.default_value.is_none() && common.default_factory.is_none() && !self.is_nullable()
-    }
 }
 
 impl std::fmt::Debug for FieldContainer {
