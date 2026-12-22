@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use pyo3::intern;
@@ -5,8 +6,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyList, PyString, PyTuple};
 
 use crate::container::{
-    DataclassContainer, DataclassField, DataclassRegistry, FieldCommon, FieldContainer,
-    LoadStrategy, PrimitiveContainer, TypeContainer,
+    DataclassContainer, DataclassField, DataclassRegistry, DumpContext, FieldCommon,
+    FieldContainer, LoadStrategy, PrimitiveContainer, TypeContainer,
 };
 use crate::fields::collection::CollectionKind;
 use crate::fields::datetime::parse_datetime_format;
@@ -30,7 +31,13 @@ impl Container {
 
     fn dump(&self, py: Python<'_>, obj: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         self.inner
-            .dump_to_py(&self.registry, obj)
+            .dump_to_py(
+                &DumpContext {
+                    registry: &self.registry,
+                    broken: Cell::new(false),
+                },
+                obj,
+            )
             .map_err(|e| e.to_validation_err(py))
     }
 }
@@ -78,6 +85,7 @@ struct BuilderField {
     data_key_interned: Py<PyString>,
     slot_offset: Option<isize>,
     field_init: bool,
+    generic: bool,
     container: FieldContainer,
 }
 
@@ -318,6 +326,7 @@ fn build_builder_field(
         });
 
     let field_init = extract_bool(kwargs, "field_init", true)?;
+    let generic = extract_bool(kwargs, "generic", false)?;
 
     Ok(BuilderField {
         name: name.to_string(),
@@ -326,6 +335,7 @@ fn build_builder_field(
         data_key_interned,
         slot_offset,
         field_init,
+        generic,
         container,
     })
 }
@@ -1184,6 +1194,7 @@ impl ContainerBuilder {
                 data_key_interned: builder_field.data_key_interned.clone_ref(py),
                 slot_offset: builder_field.slot_offset,
                 field_init: builder_field.field_init,
+                generic: builder_field.generic,
                 field: builder_field.container.clone(),
             };
             container.add_field(dc_field);

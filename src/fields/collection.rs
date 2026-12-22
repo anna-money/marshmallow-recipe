@@ -1,7 +1,7 @@
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyFrozenSet, PyList, PySet, PyString, PyTuple};
 
-use crate::container::{DataclassRegistry, FieldContainer};
+use crate::container::{DataclassRegistry, DumpContext, FieldContainer};
 use crate::error::{SerializationError, accumulate_error, pyerrors_to_serialization_error};
 use crate::fields::length::{LengthBound, validate_length};
 use crate::utils::{call_validator, new_presized_list};
@@ -96,7 +96,7 @@ pub fn load_from_py(
 }
 
 pub fn dump_to_py(
-    registry: &DataclassRegistry,
+    ctx: &DumpContext<'_>,
     value: &Bound<'_, PyAny>,
     kind: CollectionKind,
     item: &FieldContainer,
@@ -138,7 +138,7 @@ pub fn dump_to_py(
             continue;
         }
 
-        match item.dump_to_py(registry, &item_value) {
+        match item.dump_to_py(ctx, &item_value) {
             Ok(dumped) => unsafe {
                 pyo3::ffi::PyList_SET_ITEM(result.as_ptr(), idx.cast_signed(), dumped.into_ptr());
             },

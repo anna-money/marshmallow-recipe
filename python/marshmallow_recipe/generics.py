@@ -6,7 +6,7 @@ import types
 import typing
 import uuid
 from collections.abc import Mapping
-from typing import Annotated, Any, Generic, Literal, NewType, TypeAliasType, TypeVar, Union, get_args, get_origin
+from typing import Annotated, Any, Generic, Literal, Never, NewType, TypeAliasType, TypeVar, Union, get_args, get_origin
 
 _GenericAlias: type[typing._GenericAlias] = typing._GenericAlias  # ty: ignore[missing-attribute]  # noqa: SLF001
 
@@ -117,6 +117,16 @@ def get_fields_type_map(cls: type) -> FieldsTypeMap:
         f.name: build_subscripted_type(field_type_hints[f.name], class_type_var_map.get(fields_class_map[f.name], {}))
         for f in dataclasses.fields(origin)
     }
+
+
+def get_generic_fields(cls: type) -> set[str]:
+    """Return the names of the fields of ``cls`` whose types depend on its arguments."""
+    origin: Any = get_origin(cls)
+    if origin is None:
+        return set()
+    type_map = get_fields_type_map(cls)
+    other_type_map = get_fields_type_map(origin[(Never,) * len(get_args(cls))])
+    return {name for name, field_type in type_map.items() if field_type != other_type_map[name]}
 
 
 def get_fields_class_map(cls: type) -> FieldsClassMap:

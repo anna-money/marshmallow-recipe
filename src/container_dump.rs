@@ -2,7 +2,9 @@ use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
-use crate::container::{DataclassContainer, DataclassRegistry, FieldContainer, TypeContainer};
+use crate::container::{
+    DataclassContainer, DataclassField, DumpContext, FieldContainer, TypeContainer,
+};
 use crate::error::{
     SerializationError, accumulate_entry_error, accumulate_error, null_error, push_required_error,
     pyerrors_to_serialization_error,
@@ -17,7 +19,7 @@ use crate::utils::{call_validator, new_presized_list};
 impl FieldContainer {
     pub fn dump_to_py(
         &self,
-        registry: &DataclassRegistry,
+        ctx: &DumpContext<'_>,
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();
@@ -137,7 +139,7 @@ impl FieldContainer {
                 max_length,
                 ..
             } => collection::dump_to_py(
-                registry,
+                ctx,
                 value,
                 *kind,
                 item,
@@ -152,7 +154,7 @@ impl FieldContainer {
                 value_validator,
                 ..
             } => dict::dump_to_py(
-                registry,
+                ctx,
                 value,
                 key_schema.as_deref(),
                 value_schema,
@@ -161,8 +163,10 @@ impl FieldContainer {
             ),
             Self::Nested {
                 dataclass_index, ..
-            } => registry.get(*dataclass_index).dump_to_py(registry, value),
-            Self::Union { variants, .. } => union::dump_to_py(registry, value, variants),
+            } => ctx.registry.get(*dataclass_index).dump_to_py(ctx, value),
+            Self::Union { variants, .. } => {
+                union::dump_first_match(py, ctx, variants, |variant| variant.dump_to_py(ctx, value))
+            }
         }
     }
 }
@@ -170,7 +174,7 @@ impl FieldContainer {
 impl DataclassContainer {
     pub fn dump_to_py(
         &self,
-        registry: &DataclassRegistry,
+        ctx: &DumpContext<'_>,
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();
@@ -197,18 +201,16 @@ impl DataclassContainer {
                 continue;
             }
 
-            let py_value = match dc_field.slot_offset {
-                Some(offset) => {
-                    match unsafe { crate::slots::get_slot_value_direct(py, value, offset) } {
-                        Some(v) => v,
-                        None => value
-                            .getattr(dc_field.name_interned.bind(py))
-                            .map_err(|e| SerializationError::simple(py, &e.to_string()))?,
-                    }
-                }
+            let py_value = match dc_field.slot_offset.and_then(|offset| unsafe {
+                crate::slots::get_slot_value_direct(py, value, offset)
+            }) {
+                Some(v) => v,
                 None => value
                     .getattr(dc_field.name_interned.bind(py))
-                    .map_err(|e| SerializationError::simple(py, &e.to_string()))?,
+                    .map_err(|e| {
+                        self.mark_broken(ctx, value, dc_field);
+                        SerializationError::simple(py, &e.to_string())
+                    })?,
             };
 
             if py_value.is(missing_sentinel.as_any()) || (py_value.is_none() && self.ignore_none) {
@@ -218,6 +220,7 @@ impl DataclassContainer {
                     && !common.optional
                     && !matches!(dc_field.field, FieldContainer::Any { .. })
                 {
+                    self.mark_broken(ctx, value, dc_field);
                     push_required_error(
                         py,
                         &mut errors,
@@ -228,7 +231,7 @@ impl DataclassContainer {
                 continue;
             }
 
-            match dc_field.field.dump_to_py(registry, &py_value) {
+            match dc_field.field.dump_to_py(ctx, &py_value) {
                 Ok(dumped) => {
                     if dumped.is_none(py) && self.ignore_none {
                         continue;
@@ -238,6 +241,7 @@ impl DataclassContainer {
                         .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
                 }
                 Err(ref e) => {
+                    self.mark_broken(ctx, value, dc_field);
                     accumulate_error(py, &mut errors, dc_field.data_key_interned.bind(py), e);
                 }
             }
@@ -249,19 +253,40 @@ impl DataclassContainer {
 
         Ok(result.into_any().unbind())
     }
+
+    /// Marks the instance as broken by an invalid `field`, unless another class can still accept it: the same
+    /// generic class with other arguments or a subclass that redefines the field.
+    fn mark_broken(&self, ctx: &DumpContext<'_>, value: &Bound<'_, PyAny>, field: &DataclassField) {
+        let py = value.py();
+        if !field.generic
+            && let Ok(expected) = get_field_definition(self.cls.bind(py), field)
+            && let Ok(actual) = get_field_definition(value.get_type().as_any(), field)
+            && actual.is(&expected)
+        {
+            ctx.broken.set(true);
+        }
+    }
+}
+
+fn get_field_definition<'py>(
+    cls: &Bound<'py, PyAny>,
+    field: &DataclassField,
+) -> PyResult<Bound<'py, PyAny>> {
+    cls.getattr(intern!(cls.py(), "__dataclass_fields__"))?
+        .get_item(&field.name_interned)
 }
 
 impl TypeContainer {
     pub fn dump_to_py(
         &self,
-        registry: &DataclassRegistry,
+        ctx: &DumpContext<'_>,
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();
 
         match self {
-            Self::Dataclass(idx) => registry.get(*idx).dump_to_py(registry, value),
-            Self::Primitive(p) => p.field.dump_to_py(registry, value),
+            Self::Dataclass(idx) => ctx.registry.get(*idx).dump_to_py(ctx, value),
+            Self::Primitive(p) => p.field.dump_to_py(ctx, value),
             Self::List { item } => {
                 let list = value.cast::<PyList>().map_err(|_| {
                     SerializationError::Single(intern!(py, "Expected a list").clone().unbind())
@@ -270,7 +295,7 @@ impl TypeContainer {
                 let mut errors: Option<Bound<'_, PyDict>> = None;
 
                 for (idx, v) in list.iter().enumerate() {
-                    match item.dump_to_py(registry, &v) {
+                    match item.dump_to_py(ctx, &v) {
                         Ok(dumped) => unsafe {
                             pyo3::ffi::PyList_SET_ITEM(
                                 result.as_ptr(),
@@ -302,7 +327,7 @@ impl TypeContainer {
                     let mut key_ok = true;
                     let dumped_key =
                         key_container.as_deref().and_then(|key_schema| {
-                            match key_schema.dump_to_py(registry, &k) {
+                            match key_schema.dump_to_py(ctx, &k) {
                                 Ok(dumped) => Some(dumped.into_bound(py)),
                                 Err(ref e) => {
                                     let key_str =
@@ -314,7 +339,7 @@ impl TypeContainer {
                             }
                         });
                     let target_key = dumped_key.as_ref().unwrap_or(&k);
-                    match value_container.dump_to_py(registry, &v) {
+                    match value_container.dump_to_py(ctx, &v) {
                         Ok(dumped) => {
                             if key_ok {
                                 result
@@ -341,7 +366,7 @@ impl TypeContainer {
                 if value.is_none() {
                     Ok(py.None())
                 } else {
-                    inner.dump_to_py(registry, value)
+                    inner.dump_to_py(ctx, value)
                 }
             }
             Self::Set { item } | Self::FrozenSet { item } | Self::Tuple { item } => {
@@ -355,7 +380,7 @@ impl TypeContainer {
                 for (idx, item_result) in iter.enumerate() {
                     let v =
                         item_result.map_err(|e| SerializationError::simple(py, &e.to_string()))?;
-                    match item.dump_to_py(registry, &v) {
+                    match item.dump_to_py(ctx, &v) {
                         Ok(dumped) => items.push(dumped),
                         Err(ref e) => accumulate_error(py, &mut errors, idx, e),
                     }
@@ -369,15 +394,9 @@ impl TypeContainer {
                     .map(|l| l.into_any().unbind())
                     .map_err(|e| SerializationError::simple(py, &e.to_string()))
             }
-            Self::Union { variants } => union::dump_first_match(
-                value,
-                variants,
-                |variant| match variant {
-                    Self::Dataclass(idx) => Some(&registry.get(*idx).cls),
-                    _ => None,
-                },
-                |variant| variant.dump_to_py(registry, value),
-            ),
+            Self::Union { variants } => {
+                union::dump_first_match(py, ctx, variants, |variant| variant.dump_to_py(ctx, value))
+            }
         }
     }
 }

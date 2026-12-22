@@ -6,7 +6,7 @@
   * `mr.nuked.schema(cls).dump` follows the same rules.
   * `mr.MISSING` in a field without a default raises `Missing data for required field.`; before, the field was left out.
   * `validate_item` is not called for `None` on dump, as on load.
-  * Once a dataclass in a union rejects its own instance, only the same class and its subclasses are tried: for `Child | Base`, a `Child` with an invalid field raises `ValidationError` instead of being dumped as `Base` without the fields of `Child`. Dataclasses inside other members, as in `list[Child] | list[Base]`, are not covered.
+  * A dataclass instance with an invalid value in a field of its own class fails the whole dump, other members of a union are not tried: a `Child` with an invalid field raises `{"x": ["Not a valid integer."]}` for `Child | Base` and `list[Child] | list[Base]`. Before, it was dumped as `Base` without the fields of `Child`.
   * A field declared as `value: int = None` loads as `None` when it is absent; before, `mr.nuked.load` raised `Missing data for required field.`
   * `Annotated[Alias, ...]` with `type Alias = int | str | None` is optional on load and dump.
 

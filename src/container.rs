@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use pyo3::prelude::*;
@@ -47,6 +48,7 @@ pub struct DataclassField {
     pub data_key_interned: Py<PyString>,
     pub slot_offset: Option<isize>,
     pub field_init: bool,
+    pub generic: bool,
     pub field: FieldContainer,
 }
 
@@ -59,6 +61,7 @@ impl Clone for DataclassField {
             data_key_interned: self.data_key_interned.clone_ref(py),
             slot_offset: self.slot_offset,
             field_init: self.field_init,
+            generic: self.generic,
             field: self.field.clone(),
         })
     }
@@ -356,15 +359,6 @@ impl FieldContainer {
             | Self::Union { common, .. } => common,
         }
     }
-
-    pub fn dataclass<'a>(&self, registry: &'a DataclassRegistry) -> Option<&'a Py<PyAny>> {
-        match self {
-            Self::Nested {
-                dataclass_index, ..
-            } => Some(&registry.get(*dataclass_index).cls),
-            _ => None,
-        }
-    }
 }
 
 impl std::fmt::Debug for FieldContainer {
@@ -473,6 +467,13 @@ impl DataclassRegistry {
     pub fn get(&self, index: usize) -> &DataclassContainer {
         &self.containers[index]
     }
+}
+
+/// `broken` is set once a dataclass instance has an invalid value in a field of its own class. Another variant
+/// of a union could only dump such an instance without that field, so the whole dump fails instead.
+pub struct DumpContext<'a> {
+    pub registry: &'a DataclassRegistry,
+    pub broken: Cell<bool>,
 }
 
 pub struct PrimitiveContainer {
