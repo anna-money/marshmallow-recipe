@@ -85,7 +85,6 @@ struct BuilderField {
     data_key_interned: Py<PyString>,
     slot_offset: Option<isize>,
     field_init: bool,
-    generic: bool,
     container: FieldContainer,
 }
 
@@ -326,7 +325,6 @@ fn build_builder_field(
         });
 
     let field_init = extract_bool(kwargs, "field_init", true)?;
-    let generic = extract_bool(kwargs, "generic", false)?;
 
     Ok(BuilderField {
         name: name.to_string(),
@@ -335,7 +333,6 @@ fn build_builder_field(
         data_key_interned,
         slot_offset,
         field_init,
-        generic,
         container,
     })
 }
@@ -1021,13 +1018,14 @@ impl ContainerBuilder {
         DataclassHandle(idx)
     }
 
-    #[pyo3(signature = (handle, cls, fields, *, load_strategy=LoadStrategy::Kwargs, ignore_none=true, pre_loads=vec![]))]
+    #[pyo3(signature = (handle, cls, fields, *, validates_as, load_strategy=LoadStrategy::Kwargs, ignore_none=true, pre_loads=vec![]))]
     fn finalize_dataclass(
         &mut self,
         py: Python<'_>,
         handle: DataclassHandle,
         cls: Py<PyAny>,
         fields: Vec<FieldHandle>,
+        validates_as: Py<PyAny>,
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
@@ -1039,6 +1037,7 @@ impl ContainerBuilder {
             load_strategy,
             ignore_none,
             pre_loads,
+            validates_as,
         )?;
         self.dataclasses.insert(handle.0, container);
         Ok(())
@@ -1176,8 +1175,10 @@ impl ContainerBuilder {
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
+        validates_as: Py<PyAny>,
     ) -> PyResult<DataclassContainer> {
-        let mut container = DataclassContainer::new(cls, load_strategy, ignore_none, pre_loads);
+        let mut container =
+            DataclassContainer::new(cls, load_strategy, ignore_none, pre_loads, validates_as);
 
         for handle in fields {
             let builder_field = self.fields.get(handle.0).ok_or_else(|| {
@@ -1194,7 +1195,6 @@ impl ContainerBuilder {
                 data_key_interned: builder_field.data_key_interned.clone_ref(py),
                 slot_offset: builder_field.slot_offset,
                 field_init: builder_field.field_init,
-                generic: builder_field.generic,
                 field: builder_field.container.clone(),
             };
             container.add_field(dc_field);

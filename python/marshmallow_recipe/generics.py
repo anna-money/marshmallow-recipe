@@ -119,14 +119,23 @@ def get_fields_type_map(cls: type) -> FieldsTypeMap:
     }
 
 
-def get_generic_fields(cls: type) -> set[str]:
-    """Return the names of the fields of ``cls`` whose types depend on its arguments."""
-    origin: Any = get_origin(cls)
-    if origin is None:
-        return set()
-    type_map = get_fields_type_map(cls)
-    other_type_map = get_fields_type_map(origin[(Never,) * len(get_args(cls))])
-    return {name for name, field_type in type_map.items() if field_type != other_type_map[name]}
+def inherits_field(cls: type, base: type, name: str) -> bool:
+    """Return whether ``cls`` takes the field ``name`` from ``base`` unchanged, whatever the arguments of ``cls`` are."""
+    owner = get_fields_class_map(cls)[name]
+    if owner is not get_fields_class_map(get_origin(base) or base)[name]:
+        return False
+
+    field_type = typing.get_type_hints(owner, include_extras=True)[name]
+    params: Any = (field_type,) if isinstance(field_type, TypeVar) else _get_params(field_type)
+    if not params:
+        return True
+
+    any_cls: Any = cls
+    if class_params := _get_params(cls):
+        any_cls = any_cls[(Never,) * len(class_params)]
+    type_var_map = get_class_type_var_map(any_cls)[owner]
+    base_type_var_map = get_class_type_var_map(base)[owner]
+    return all(type_var_map[param] == base_type_var_map[param] for param in params)
 
 
 def get_fields_class_map(cls: type) -> FieldsClassMap:
