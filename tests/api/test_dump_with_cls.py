@@ -1,5 +1,6 @@
+import dataclasses
 import decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, NewType
 
 import marshmallow
 import pytest
@@ -26,6 +27,37 @@ type UnionAlias = Value1 | SimpleTypes
 type NestedUnionAlias = UnionAlias | RegularGeneric[int]
 type NoneAlias = None
 type ChildAlias = Value2 | SimpleTypes
+type GenericAlias[T] = RegularGeneric[T]
+ValueNewType = NewType("ValueNewType", Value1)
+
+
+def _raise_value_error(_: Any) -> bool:
+    raise ValueError("validator")
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ChildWithRaisingValidator(Value1):
+    extra: str = dataclasses.field(metadata=mr.meta(validate=_raise_value_error))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ChildWithUnsupportedField(Value1):
+    extra: complex
+
+
+@dataclasses.dataclass(kw_only=True)
+class FirstBase:
+    first: int
+
+
+@dataclasses.dataclass(kw_only=True)
+class SecondBase:
+    second: int
+
+
+@dataclasses.dataclass(kw_only=True)
+class ChildOfTwoBases(FirstBase, SecondBase):
+    pass
 
 
 def _make_regular_generic[TValue](value: TValue) -> RegularGeneric[TValue]:
@@ -172,26 +204,14 @@ class TestMarshmallowDumpWithClsDump:
             pytest.param(
                 Value1 | SimpleTypes,
                 User(id=1, name="John", email="john@example.com"),
-                f"cls={SimpleTypes} is invalid, actual type is {User}",
+                f"cls={Value1 | SimpleTypes} is invalid, actual type is {User}",
                 id="union",
             ),
             pytest.param(
-                Value1 | None, None, f"cls={Value1} is invalid, actual type is {type(None)}", id="optional_none"
-            ),
-            pytest.param(
-                Value1 | RegularGeneric,
-                RegularGeneric[int](value=1),
-                f"cls={RegularGeneric} is not subscripted version of {RegularGeneric}",
-                id="union_unsubscripted",
+                Value1 | None, None, f"cls={Value1 | None} is invalid, actual type is {type(None)}", id="optional_none"
             ),
             pytest.param(
                 NoneAlias, Value1(v1="a"), f"cls=NoneAlias is invalid, actual type is {Value1}", id="none_alias"
-            ),
-            pytest.param(
-                Value1 | NoneAlias,
-                SimpleTypes(name="John", age=30),
-                f"cls=NoneAlias is invalid, actual type is {SimpleTypes}",
-                id="union_none_alias",
             ),
         ],
     )
@@ -208,11 +228,65 @@ class TestMarshmallowDumpWithClsDump:
         with pytest.raises(marshmallow.ValidationError):
             mr.dump(cls, RegularGeneric[str](value="a"))
 
-    @pytest.mark.parametrize("value", [None, 1])
-    @pytest.mark.parametrize("cls", [Value2 | Value1, Value2 | SimpleTypes | Value1, ChildAlias | Value1])
-    def test_invalid_child_is_not_dumped_as_base(self, cls: Any, value: Any) -> None:
+    @pytest.mark.parametrize("obj", [Value1(v1="a"), RegularGeneric[int](value=1), None])
+    @pytest.mark.parametrize(
+        ("cls", "error"),
+        [
+            pytest.param(Value1 | RegularGeneric, f"{RegularGeneric} is not subscripted", id="unsubscripted"),
+            pytest.param(RegularGeneric | Value1, f"{RegularGeneric} is not subscripted", id="unsubscripted_first"),
+            pytest.param(Value1 | NoneAlias, "NoneAlias is not a dataclass", id="none_alias"),
+            pytest.param(Value1 | int, f"{int} is not a dataclass", id="primitive"),
+            pytest.param(ValueNewType | Value1, f"{ValueNewType} is not a dataclass", id="new_type"),
+            pytest.param(Annotated[Value2, 1] | Value1, f"{Annotated[Value2, 1]} is not a dataclass", id="annotated"),
+            pytest.param(GenericAlias[int] | Value1, f"{GenericAlias[int]} is not a dataclass", id="generic_alias"),
+        ],
+    )
+    def test_unsupported_union_member(self, cls: Any, obj: Any, error: str) -> None:
+        with pytest.raises(ValueError) as exc_info:
+            mr.dump(cls, obj)
+        assert exc_info.value.args == (error,)
+
+    @pytest.mark.parametrize(
+        ("cls", "obj"),
+        [
+            pytest.param(Value2 | Value1, Value2(v1="a", v2=None), id="null"),  # ty: ignore[invalid-argument-type]
+            pytest.param(Value2 | Value1, Value2(v1="a", v2=1), id="invalid"),  # ty: ignore[invalid-argument-type]
+            pytest.param(
+                Value2 | SimpleTypes | Value1,
+                Value2(v1="a", v2=1),  # ty: ignore[invalid-argument-type]
+                id="base_is_not_next",
+            ),
+            pytest.param(ChildAlias | Value1, Value2(v1="a", v2=1), id="alias"),  # ty: ignore[invalid-argument-type]
+            pytest.param(
+                ConcreteChildOfGeneric | RegularGeneric[int],
+                ConcreteChildOfGeneric(value=1, extra=1),  # ty: ignore[invalid-argument-type]
+                id="generic_base",
+            ),
+            pytest.param(
+                FirstBase | SecondBase,
+                ChildOfTwoBases(first="a", second=1),  # ty: ignore[invalid-argument-type]
+                id="other_base",
+            ),
+        ],
+    )
+    def test_rejected_by_own_member(self, cls: Any, obj: Any) -> None:
         with pytest.raises(marshmallow.ValidationError):
-            mr.dump(cls, Value2(v1="a", v2=value))
+            mr.dump(cls, obj)
+
+    @pytest.mark.parametrize(
+        ("obj", "error"),
+        [
+            pytest.param(ChildWithRaisingValidator(v1="a", extra="b"), "validator", id="raising_validator"),
+            pytest.param(
+                ChildWithUnsupportedField(v1="a", extra=1j), f"Unsupported t={complex}", id="unsupported_field"
+            ),
+        ],
+    )
+    def test_error_of_own_member_is_raised(self, obj: Any, error: str) -> None:
+        cls: Any = type(obj) | Value1
+        with pytest.raises(ValueError) as exc_info:
+            mr.dump(cls, obj)
+        assert exc_info.value.args == (error,)
 
 
 class TestDumpManyWithClsDump:
@@ -260,4 +334,10 @@ class TestDumpManyWithClsDump:
         cls: Any = Value1 | SimpleTypes
         with pytest.raises(ValueError) as exc_info:
             mr.dump_many(cls, [Value1(v1="a"), User(id=1, name="John", email="john@example.com")])
-        assert exc_info.value.args == (f"cls={SimpleTypes} is invalid, actual type is {User}",)
+        assert exc_info.value.args == (f"cls={Value1 | SimpleTypes} is invalid, actual type is {User}",)
+
+    def test_unsupported_union_member(self) -> None:
+        cls: Any = Value1 | int
+        with pytest.raises(ValueError) as exc_info:
+            mr.dump_many(cls, [Value1(v1="a")])
+        assert exc_info.value.args == (f"{int} is not a dataclass",)

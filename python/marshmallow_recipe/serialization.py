@@ -1,12 +1,12 @@
 import importlib.metadata
 import warnings
 from collections.abc import Mapping, Sequence
-from typing import Any, ClassVar, Protocol, get_args, overload
+from typing import Any, ClassVar, Protocol, get_args, get_origin, overload
 
 import marshmallow as m
 
 from .bake import bake_schema
-from .generics import get_class, get_dump_type, get_union_members, is_union_type, unwrap_type_alias
+from .generics import get_dataclass_union_members, get_dump_type, is_union_type, unwrap_type_alias
 from .missing import MISSING
 from .naming_case import NamingCase
 from .options import NoneValueHandling
@@ -230,15 +230,14 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
     ) -> dict[str, Any]:
         """Dump ``data`` as the first member of the union that accepts it.
 
-        When a member ``data`` is an instance of rejects it, base classes of that member are skipped:
-        they would accept ``data`` and silently drop the fields they do not have.
+        Once a member rejects its own instance, only the same class and its subclasses are tried:
+        any other class would accept ``data`` without the fields it does not have.
         """
-        skipped_classes: set[Any] = set()
-        invalid_type_error: Exception | None = None
-        validation_error: Exception | None = None
-        for member in get_union_members(union_type):
-            member_class = get_class(member)
-            if member_class in skipped_classes:
+        rejected_by: type = object
+        validation_error: m.ValidationError | None = None
+        for member in get_dataclass_union_members(union_type):
+            member_class = get_origin(member) or member
+            if member_class not in type(data).__mro__ or not issubclass(member_class, rejected_by):
                 continue
             try:
                 return dump_v3(
@@ -249,11 +248,9 @@ if _MARSHMALLOW_VERSION_MAJOR >= 3:
                     decimal_places=decimal_places,
                 )
             except m.ValidationError as e:
+                rejected_by = member_class
                 validation_error = e
-                skipped_classes.update(member_class.__mro__[1:])
-            except ValueError as e:
-                invalid_type_error = e
-        raise validation_error or invalid_type_error  # ty: ignore[invalid-raise]
+        raise validation_error or ValueError(f"cls={union_type} is invalid, actual type is {type(data)}")
 
     dump_impl = dump_v3
 
@@ -458,15 +455,14 @@ else:
     ) -> dict[str, Any]:
         """Dump ``data`` as the first member of the union that accepts it.
 
-        When a member ``data`` is an instance of rejects it, base classes of that member are skipped:
-        they would accept ``data`` and silently drop the fields they do not have.
+        Once a member rejects its own instance, only the same class and its subclasses are tried:
+        any other class would accept ``data`` without the fields it does not have.
         """
-        skipped_classes: set[Any] = set()
-        invalid_type_error: Exception | None = None
-        validation_error: Exception | None = None
-        for member in get_union_members(union_type):
-            member_class = get_class(member)
-            if member_class in skipped_classes:
+        rejected_by: type = object
+        validation_error: m.ValidationError | None = None
+        for member in get_dataclass_union_members(union_type):
+            member_class = get_origin(member) or member
+            if member_class not in type(data).__mro__ or not issubclass(member_class, rejected_by):
                 continue
             try:
                 return dump_v2(
@@ -477,11 +473,9 @@ else:
                     decimal_places=decimal_places,
                 )
             except m.ValidationError as e:
+                rejected_by = member_class
                 validation_error = e
-                skipped_classes.update(member_class.__mro__[1:])
-            except ValueError as e:
-                invalid_type_error = e
-        raise validation_error or invalid_type_error  # ty: ignore[invalid-raise]
+        raise validation_error or ValueError(f"cls={union_type} is invalid, actual type is {type(data)}")
 
     dump_impl = dump_v2
 

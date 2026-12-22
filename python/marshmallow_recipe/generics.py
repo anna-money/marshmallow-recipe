@@ -30,20 +30,22 @@ def is_union_type(t: Any) -> bool:
     return isinstance(t, types.UnionType) or get_origin(t) is Union
 
 
-def get_class(t: Any) -> Any:
-    """Return the class behind ``t``: type aliases are unwrapped and type arguments are dropped."""
-    unwrapped = unwrap_type_alias(t)
-    return get_origin(unwrapped) or unwrapped
+def get_dataclass_union_members(t: Any) -> list[Any]:
+    """Return the members of the union ``t`` except ``None``, with type aliases unwrapped and nested unions flattened.
 
-
-def get_union_members(t: Any) -> list[Any]:
-    """Return the members of the union ``t`` except ``None``, with the unions behind type aliases flattened."""
+    Raise unless every member is a dataclass, subscripted if it is generic.
+    """
     members = []
-    for member in get_args(unwrap_type_alias(t)):
-        if is_union_type(unwrap_type_alias(member)):
-            members.extend(get_union_members(member))
-        elif member is not type(None):
-            members.append(member)
+    for member in get_args(t):
+        unwrapped = unwrap_type_alias(member)
+        if is_union_type(unwrapped):
+            members.extend(get_dataclass_union_members(unwrapped))
+        elif unwrapped is not types.NoneType:
+            if not dataclasses.is_dataclass(get_origin(unwrapped) or unwrapped):
+                raise ValueError(f"{member} is not a dataclass")
+            if _is_unsubscripted_type(unwrapped):
+                raise ValueError(f"{member} is not subscripted")
+            members.append(unwrapped)
     return members
 
 
@@ -113,7 +115,7 @@ def get_dump_type(cls: type | None, data: Any) -> type:
     if cls is None:
         return get_dataclass_type(data)
     unwrapped = unwrap_type_alias(cls)
-    if get_class(unwrapped) not in type(data).__mro__:
+    if (get_origin(unwrapped) or unwrapped) not in type(data).__mro__:
         raise ValueError(f"{cls=} is invalid, actual type is {type(data)}")
     if _is_unsubscripted_type(unwrapped):
         raise ValueError(f"{cls=} is not subscripted version of {type(data)}")
