@@ -205,8 +205,12 @@ class TestNullDump:
         assert result == expected
 
     def test_dict_key(self, impl: Serializer) -> None:
-        with pytest.raises(marshmallow.ValidationError):
+        with pytest.raises(marshmallow.ValidationError) as exc:
             impl.dump(ValueOf[dict[int, int]], ValueOf[Any](value={None: 1}))
+        messages: Any = exc.value.messages
+        assert {field: {str(key): error for key, error in errors.items()} for field, errors in messages.items()} == {
+            "value": {"None": {"key": [NULL_ERROR]}}
+        }
 
     def test_item_validation(self, impl: Serializer) -> None:
         cls: Any = WithItemValidation
