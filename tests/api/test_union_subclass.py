@@ -187,9 +187,11 @@ class TestNukedUnionSubclassDump:
             pytest.param(Child | Base, lambda x: x, lambda e: e, id="field"),
             pytest.param(Child | int | Base, lambda x: x, lambda e: e, id="base_is_not_next"),
             pytest.param(ChildOrInt | Base, lambda x: x, lambda e: e, id="alias"),
-            pytest.param(list[Child | Base], lambda x: [x], lambda e: {0: e}, id="item"),
+            pytest.param(
+                list[Child | Base], lambda x: [Base(name="b"), x, Base(name="c")], lambda e: {1: e}, id="item"
+            ),
             pytest.param(dict[str, Child | Base], lambda x: {"a": x}, lambda e: {"a": {"value": e}}, id="dict_value"),
-            pytest.param(list[Child] | list[Base], lambda x: [Base(name="b"), x], lambda e: {1: e}, id="lists"),
+            pytest.param(list[Child] | list[Base], lambda x: [x, x], lambda e: {0: e, 1: e}, id="lists"),
             pytest.param(
                 dict[str, Child] | dict[str, Base], lambda x: {"a": x}, lambda e: {"a": {"value": e}}, id="dicts"
             ),
@@ -235,8 +237,8 @@ class TestNukedUnionSubclassDump:
                 id="own_field",
             ),
             pytest.param(
-                ConcreteChild | GenericBase[int],
-                build_untyped(ConcreteChild, value=1, extra="a"),
+                ConcreteChild | GenericBase[float],
+                build_untyped(ConcreteChild, value=1.5, extra="a"),
                 {"value": ["Not a valid string."]},
                 id="field_of_generic_base",
             ),

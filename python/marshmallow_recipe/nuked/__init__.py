@@ -31,6 +31,7 @@ from .. import NamingCase, _nuked as nuked  # ty: ignore[missing-module-member]
 from ..bake import bake_schema
 from ..generics import (
     get_fields_type_map,
+    get_generic_fields,
     get_union_members,
     subscript_with_any,
     unwrap_type_alias,
@@ -334,6 +335,7 @@ class _BuildContext:
         pre_loads = get_pre_loads(origin)
 
         type_hints = get_fields_type_map(cls)
+        generic_fields = get_generic_fields(cls)
 
         field_handles = []
         field_data_keys: list[tuple[str, str | None]] = []
@@ -352,6 +354,7 @@ class _BuildContext:
                 default_value=default_value,
                 default_factory=default_factory,
                 field_init=field.init,
+                generic=field.name in generic_fields,
                 default_decimal_places=opts.decimal_places
                 if self.__decimal_places is MISSING
                 else self.__decimal_places,
@@ -411,6 +414,7 @@ class _BuildContext:
         default_value: Any = dataclasses.MISSING,
         default_factory: Callable[[], Any] | None = None,
         field_init: bool = True,
+        generic: bool = False,
         default_decimal_places: int | None = MISSING,
         nested_naming_case: NamingCase | None = None,
         as_string: bool = False,
@@ -622,6 +626,8 @@ class _BuildContext:
             kwargs["invalid_error"] = invalid_error_msg
         if not field_init:
             kwargs["field_init"] = False
+        if generic:
+            kwargs["generic"] = True
         if post_load_callback is not None:
             kwargs["post_load"] = post_load_callback
         if validators:
