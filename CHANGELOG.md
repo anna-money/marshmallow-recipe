@@ -1,3 +1,13 @@
+## v0.0.113 (2026-12-22)
+
+* **Breaking:** [Reject `None` on dump in `mr.nuked` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/PRNUM)
+  * `None` in a field whose type is not optional raises `ValidationError`: `Missing data for required field.`, or `Field may not be null.` with `NoneValueHandling.INCLUDE`. Before, `mr.nuked.dump` left the field out or dumped `null`. A field with a default is still left out without `INCLUDE`.
+  * `None` as a collection item or a `dict` value raises `Field may not be null.` when its type is not optional, also for a collection at the root; before, it was dumped as `null`.
+  * `mr.MISSING` in a field without a default raises `Missing data for required field.`; before, the field was left out.
+  * `validate_item` is not called for `None` on dump, as on load.
+  * A field declared as `value: int = None` loads as `None` when it is absent; before, `mr.nuked.load` raised `Missing data for required field.`
+
+
 ## v0.0.111 (2026-11-26)
 
 * [Load an absent `Any` field as `None` in nuked](https://github.com/anna-money/marshmallow-recipe/pull/337)

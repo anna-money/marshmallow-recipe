@@ -129,6 +129,7 @@ pub fn dump_to_py(
         let item_value = item_result.map_err(|e| SerializationError::simple(py, &e.to_string()))?;
 
         if let Some(validator) = item_validator
+            && !item_value.is_none()
             && let Ok(Some(err_list)) = call_validator(py, validator, &item_value)
         {
             let e = pyerrors_to_serialization_error(py, &err_list);
