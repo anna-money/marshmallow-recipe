@@ -1,4 +1,6 @@
+import abc
 import dataclasses
+import datetime
 from typing import Any
 
 import marshmallow
@@ -36,6 +38,17 @@ class ConcreteChild(GenericBase[str]):
 
 
 @dataclasses.dataclass(kw_only=True)
+class GenericChild[T](Base):
+    value: T
+    count: int
+
+
+@dataclasses.dataclass(kw_only=True)
+class ChildWithOtherFieldType(Base):
+    name: int  # ty: ignore[incompatible-attribute-override]
+
+
+@dataclasses.dataclass(kw_only=True)
 class FirstBase:
     first: int
 
@@ -50,6 +63,25 @@ class ChildOfTwoBases(FirstBase, SecondBase):
     pass
 
 
+@dataclasses.dataclass(kw_only=True)
+class VirtualBase(abc.ABC):
+    name: int
+
+
+VirtualBase.register(Base)
+
+
+@dataclasses.dataclass(kw_only=True)
+class Page[T]:
+    items: list[T]
+
+
+@dataclasses.dataclass(kw_only=True)
+class WithSameValueTwice[T]:
+    base: Base
+    child: GenericChild[T]
+
+
 type ChildOrInt = Child | int
 type OptionalChild = Child | None
 
@@ -59,12 +91,27 @@ class WithBaseFirst:
     value: Base | Child
 
 
-INVALID_CHILDREN = [
-    pytest.param(Child(name="a", x=None, y=1), id="null"),  # ty: ignore[invalid-argument-type]
-    pytest.param(Child(name="a", x="b", y=1), id="invalid_value"),  # ty: ignore[invalid-argument-type]
-    pytest.param(Grandchild(name="a", x=None, y=1, z=2), id="grandchild"),  # ty: ignore[invalid-argument-type]
+def build_untyped(cls: Any, **kwargs: Any) -> Any:
+    return cls(**kwargs)
+
+
+def build_child_without_attribute() -> Child:
+    child = Child(name="a", x=1, y=1)
+    del child.x
+    return child
+
+
+GENERIC_CHILD = GenericChild(name="a", value="b", count=1)
+REQUIRED_ERROR = "Missing data for required field."
+
+BROKEN_CHILDREN = [
+    pytest.param(build_untyped(Child, name="a", x=None, y=1), {"x": [REQUIRED_ERROR]}, id="null"),
+    pytest.param(build_untyped(Child, name="a", x="b", y=1), {"x": ["Not a valid integer."]}, id="invalid_value"),
+    pytest.param(build_untyped(Grandchild, name="a", x=None, y=1, z=2), {"x": [REQUIRED_ERROR]}, id="grandchild"),
+    pytest.param(
+        build_child_without_attribute(), ["AttributeError: 'Child' object has no attribute 'x'"], id="without_attribute"
+    ),
 ]
-ERROR = "Value does not match any union variant"
 
 
 class TestUnionSubclassDump:
@@ -76,10 +123,19 @@ class TestUnionSubclassDump:
             ),
             pytest.param(Child | Base, Base(name="a"), b'{"value":{"name":"a"}}', id="base_last"),
             pytest.param(
+                list[Child] | list[Base], [Base(name="a")], b'{"value":[{"name":"a"}]}', id="base_last_in_list"
+            ),
+            pytest.param(
                 GenericBase[int] | GenericBase[str],
                 GenericBase(value="a"),
                 b'{"value":{"value":"a"}}',
                 id="same_class_other_arguments",
+            ),
+            pytest.param(
+                list[GenericBase[int]] | list[GenericBase[str]],
+                [GenericBase(value="a")],
+                b'{"value":[{"value":"a"}]}',
+                id="same_class_other_arguments_in_list",
             ),
             pytest.param(
                 GenericBase[int] | ConcreteChild,
@@ -87,6 +143,26 @@ class TestUnionSubclassDump:
                 b'{"value":{"value":"a","extra":"b"}}',
                 id="child_after_base",
             ),
+            pytest.param(GenericChild[int] | Base, GENERIC_CHILD, b'{"value":{"name":"a"}}', id="other_argument"),
+            pytest.param(
+                list[GenericChild[int]] | list[Base],
+                [GENERIC_CHILD],
+                b'{"value":[{"name":"a"}]}',
+                id="other_argument_in_list",
+            ),
+            pytest.param(
+                WithSameValueTwice[int] | WithSameValueTwice[str],
+                WithSameValueTwice(base=GENERIC_CHILD, child=GENERIC_CHILD),
+                b'{"value":{"base":{"name":"a"},"child":{"name":"a","value":"b","count":1}}}',
+                id="same_value_twice",
+            ),
+            pytest.param(
+                Base | ChildWithOtherFieldType,
+                ChildWithOtherFieldType(name=1),
+                b'{"value":{"name":1}}',
+                id="child_with_other_field_type",
+            ),
+            pytest.param(VirtualBase | Base, Base(name="a"), b'{"value":{"name":"a"}}', id="virtual_base"),
         ],
     )
     def test_valid(self, impl: Serializer, value_type: Any, value: Any, expected: bytes) -> None:
@@ -104,33 +180,78 @@ class TestUnionSubclassDump:
 
 
 class TestNukedUnionSubclassDump:
-    @pytest.mark.parametrize("value", INVALID_CHILDREN)
+    @pytest.mark.parametrize(("value", "error"), BROKEN_CHILDREN)
     @pytest.mark.parametrize(
-        ("value_type", "wrap", "errors"),
+        ("value_type", "wrap", "wrap_error"),
         [
-            pytest.param(Child | Base, lambda x: x, [ERROR], id="field"),
-            pytest.param(Child | int | Base, lambda x: x, [ERROR], id="base_is_not_next"),
-            pytest.param(ChildOrInt | Base, lambda x: x, [ERROR], id="alias"),
-            pytest.param(list[Child | Base], lambda x: [x], {0: [ERROR]}, id="item"),
-            pytest.param(dict[str, Child | Base], lambda x: {"a": x}, {"a": {"value": [ERROR]}}, id="dict_value"),
+            pytest.param(Child | Base, lambda x: x, lambda e: e, id="field"),
+            pytest.param(Child | int | Base, lambda x: x, lambda e: e, id="base_is_not_next"),
+            pytest.param(ChildOrInt | Base, lambda x: x, lambda e: e, id="alias"),
+            pytest.param(list[Child | Base], lambda x: [x], lambda e: {0: e}, id="item"),
+            pytest.param(dict[str, Child | Base], lambda x: {"a": x}, lambda e: {"a": {"value": e}}, id="dict_value"),
+            pytest.param(list[Child] | list[Base], lambda x: [Base(name="b"), x], lambda e: {1: e}, id="lists"),
+            pytest.param(
+                dict[str, Child] | dict[str, Base], lambda x: {"a": x}, lambda e: {"a": {"value": e}}, id="dicts"
+            ),
+            pytest.param(
+                Page[Child] | Page[Base], lambda x: Page(items=[x]), lambda e: {"items": {0: e}}, id="generics"
+            ),
+            pytest.param(
+                list[list[Child]] | list[list[Base]], lambda x: [[], [x]], lambda e: {1: {0: e}}, id="nested_lists"
+            ),
         ],
     )
-    def test_invalid_child_is_not_dumped_as_base(self, value_type: Any, wrap: Any, errors: Any, value: Any) -> None:
+    def test_broken_child_is_not_dumped_as_base(
+        self, value_type: Any, wrap: Any, wrap_error: Any, value: Any, error: Any
+    ) -> None:
         with pytest.raises(marshmallow.ValidationError) as exc:
             mr.nuked.dump(ValueOf[value_type], ValueOf[Any](value=wrap(value)))
-        assert exc.value.messages == {"value": errors}
+        assert exc.value.messages == {"value": wrap_error(error)}
 
-    @pytest.mark.parametrize("value", INVALID_CHILDREN)
-    @pytest.mark.parametrize("cls", [Child | Base, ChildOrInt | Base, OptionalChild | Base], ids=str)
-    def test_invalid_child_is_not_dumped_as_base_at_root(self, cls: Any, value: Any) -> None:
+    @pytest.mark.parametrize(("value", "error"), BROKEN_CHILDREN)
+    @pytest.mark.parametrize(
+        ("cls", "wrap", "wrap_error"),
+        [
+            pytest.param(Child | Base, lambda x: x, lambda e: e, id="union"),
+            pytest.param(ChildOrInt | Base, lambda x: x, lambda e: e, id="alias"),
+            pytest.param(OptionalChild | Base, lambda x: x, lambda e: e, id="optional_alias"),
+            pytest.param(list[Child] | list[Base], lambda x: [x], lambda e: {0: e}, id="lists"),
+        ],
+    )
+    def test_broken_child_is_not_dumped_as_base_at_root(
+        self, cls: Any, wrap: Any, wrap_error: Any, value: Any, error: Any
+    ) -> None:
         with pytest.raises(marshmallow.ValidationError) as exc:
-            mr.nuked.dump(cls, value)
-        assert exc.value.messages == [ERROR]
+            mr.nuked.dump(cls, wrap(value))
+        assert exc.value.messages == wrap_error(error)
 
-    def test_invalid_child_is_not_dumped_as_generic_base(self) -> None:
-        value = ConcreteChild(value="a", extra=1)  # ty: ignore[invalid-argument-type]
-        with pytest.raises(marshmallow.ValidationError):
-            mr.nuked.dump(ValueOf[ConcreteChild | GenericBase[str]], ValueOf[Any](value=value))
+    @pytest.mark.parametrize(
+        ("value_type", "value", "errors"),
+        [
+            pytest.param(
+                ConcreteChild | GenericBase[str],
+                build_untyped(ConcreteChild, value="a", extra=1),
+                {"extra": ["Not a valid string."]},
+                id="own_field",
+            ),
+            pytest.param(
+                ConcreteChild | GenericBase[int],
+                build_untyped(ConcreteChild, value=1, extra="a"),
+                {"value": ["Not a valid string."]},
+                id="field_of_generic_base",
+            ),
+            pytest.param(
+                GenericChild[int] | Base,
+                build_untyped(GenericChild, name="a", value=1, count=None),
+                {"count": [REQUIRED_ERROR]},
+                id="field_without_type_variable",
+            ),
+        ],
+    )
+    def test_broken_generic_child_is_not_dumped_as_base(self, value_type: Any, value: Any, errors: Any) -> None:
+        with pytest.raises(marshmallow.ValidationError) as exc:
+            mr.nuked.dump(ValueOf[value_type], ValueOf[Any](value=value))
+        assert exc.value.messages == {"value": errors}
 
     @pytest.mark.parametrize(
         ("cls", "value", "expected"),
@@ -140,6 +261,12 @@ class TestNukedUnionSubclassDump:
             pytest.param(Child | Base, Child(name="a", x=1, y=2), {"name": "a", "x": 1, "y": 2}, id="child_first"),
             pytest.param(Base | Child, Child(name="a", x=1, y=2), {"name": "a"}, id="base_first"),
             pytest.param(GenericBase[int] | GenericBase[str], GenericBase(value="a"), {"value": "a"}, id="same_class"),
+            pytest.param(
+                GenericBase[Any] | GenericBase[datetime.date],
+                GenericBase(value=datetime.date(2026, 12, 22)),
+                {"value": "2026-12-22"},
+                id="same_class_after_any",
+            ),
             pytest.param(
                 GenericBase[int] | ConcreteChild,
                 ConcreteChild(value="a", extra="b"),
