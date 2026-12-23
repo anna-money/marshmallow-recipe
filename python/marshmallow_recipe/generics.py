@@ -130,7 +130,7 @@ def inherits_field(cls: type, base: type, name: str) -> bool:
     if owner is not get_fields_class_map(base_origin)[name]:
         return False
 
-    with contextlib.suppress(NameError):
+    with contextlib.suppress(Exception):
         if typing.get_type_hints(cls)[name] != typing.get_type_hints(owner)[name]:
             return False
 

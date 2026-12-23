@@ -50,7 +50,27 @@ class ChildWithUnresolvedAnnotation[T](GenericBase[T]):
 
 
 @dataclasses.dataclass(kw_only=True)
+class ChildWithInvalidAnnotation[T](GenericBase[T]):
+    extra: "mr.Unknown | None" = None  # ty: ignore[missing-attribute]
+
+
+@dataclasses.dataclass(kw_only=True)
 class ChildOfUnsubscriptedBase(GenericBase):
+    pass
+
+
+@dataclasses.dataclass(kw_only=True)
+class GenericChildOfUnsubscriptedBase[T](GenericBase):
+    extra: T
+
+
+@dataclasses.dataclass(kw_only=True)
+class IntChild(GenericBase[int]):
+    pass
+
+
+@dataclasses.dataclass(kw_only=True)
+class DiamondChild[T](IntChild, GenericBase[T]):  # ty: ignore[invalid-generic-class]
     pass
 
 
@@ -118,11 +138,6 @@ class IntPair[V](Pair[int, V]):
 
 class UndecoratedChild(Base):
     name: int  # ty: ignore[incompatible-attribute-override]
-
-
-@dataclasses.dataclass(kw_only=True)
-class ConflictingBases(ConcreteChild, GenericBase[int]):  # ty: ignore[invalid-generic-class]
-    pass
 
 
 @dataclasses.dataclass(kw_only=True)
@@ -274,6 +289,21 @@ class TestUnionSubclassDump:
             ),
             pytest.param(
                 GenericBase[int] | GenericBase[str],
+                ChildWithInvalidAnnotation(value="a"),
+                b'{"value":{"value":"a"}}',
+                id="child_with_invalid_annotation",
+            ),
+            pytest.param(
+                GenericBase[int] | GenericBase[str],
+                GenericChildOfUnsubscriptedBase(value="a", extra=1),
+                b'{"value":{"value":"a"}}',
+                id="generic_child_of_unsubscripted_base",
+            ),
+            pytest.param(
+                GenericBase[str] | DiamondChild[int], DiamondChild(value=1), b'{"value":{"value":1}}', id="diamond"
+            ),
+            pytest.param(
+                GenericBase[int] | GenericBase[str],
                 ChildOfUnsubscriptedBase(value="a"),
                 b'{"value":{"value":"a"}}',
                 id="child_of_unsubscripted_base",
@@ -375,12 +405,6 @@ class TestNukedUnionSubclassDump:
                 build_untyped(ConcreteGenericChild, name="a", value="b", count=1),
                 {"value": ["Not a valid integer."]},
                 id="concrete_child_of_generic",
-            ),
-            pytest.param(
-                ConcreteChild | GenericBase[float],
-                build_untyped(ConflictingBases, value=1.5, extra="a"),
-                {"value": ["Not a valid string."]},
-                id="conflicting_bases",
             ),
             pytest.param(
                 Price | Base,
