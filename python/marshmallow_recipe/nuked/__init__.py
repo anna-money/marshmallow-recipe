@@ -29,7 +29,14 @@ import marshmallow
 
 from .. import NamingCase, _nuked as nuked  # ty: ignore[missing-module-member]
 from ..bake import bake_schema
-from ..generics import get_fields_type_map, subscript_with_any, validate_dict_key_type
+from ..generics import (
+    get_fields_type_map,
+    get_union_members,
+    inherits_field,
+    subscript_with_any,
+    unwrap_type_alias,
+    validate_dict_key_type,
+)
 from ..hooks import get_pre_loads
 from ..missing import MISSING
 from ..options import NoneValueHandling, try_get_options_for
@@ -221,6 +228,26 @@ def _analyze_dataclass_options(cls: Any, naming_case: NamingCase | None) -> _Dat
     )
 
 
+def _validates_field_as(
+    none_value_handling: NoneValueHandling | None, decimal_places: int | None, cls: type, subclass: type, name: str
+) -> bool:
+    """Return whether a value that is invalid in the field ``name`` of ``cls`` is invalid in ``subclass`` too."""
+    if not inherits_field(subclass, cls, name):
+        return False
+
+    opts, subclass_opts = _analyze_dataclass_options(cls, None), _analyze_dataclass_options(subclass, None)
+    origin: Any = opts.cls
+    field = origin.__dataclass_fields__[name]
+    has_default = field.default is not dataclasses.MISSING or field.default_factory is not dataclasses.MISSING
+    if has_default and none_value_handling is None and opts.none_value_handling != subclass_opts.none_value_handling:
+        return False
+    return (
+        decimal_places is not MISSING
+        or opts.decimal_places == subclass_opts.decimal_places
+        or not _contains_decimal(get_fields_type_map(cls)[name])
+    )
+
+
 def _analyze_load_strategy(cls: type) -> nuked.LoadStrategy:
     has_post_init = hasattr(cls, "__post_init__")
     dc_params = getattr(cls, "__dataclass_params__", None)
@@ -300,8 +327,9 @@ class _BuildContext:
             raise NotImplementedError("Only homogeneous tuple[T, ...] is supported at root level")
 
         if origin is types.UnionType or origin is Union:
-            non_none_args = [a for a in args if a is not type(None)]
-            has_none = type(None) in args
+            members = get_union_members(cls)
+            non_none_args = [a for a in members if a is not type(None)]
+            has_none = type(None) in members
             if len(non_none_args) == 1 and has_none:
                 inner_handle = self.build_root_type(non_none_args[0], naming_case)
                 return self.__builder.type_optional(inner_handle)
@@ -380,6 +408,9 @@ class _BuildContext:
             load_strategy=load_strategy,
             ignore_none=self.__resolve_ignore_none(opts),
             pre_loads=pre_loads,
+            validates_as=functools.cache(
+                functools.partial(_validates_field_as, self.__none_value_handling, self.__decimal_places, cls)
+            ),
         )
         return handle
 
@@ -576,6 +607,7 @@ class _BuildContext:
                         field_max_length = arg["max_length"]
                     if "max_length_error" in arg:
                         field_max_length_error = arg["max_length_error"]
+            field_type = unwrap_type_alias(field_type)
             origin = get_origin(field_type)
             args = get_args(field_type)
 
@@ -761,7 +793,7 @@ class _BuildContext:
             raise NotImplementedError("Only homogeneous tuple[T, ...] is supported")
 
         if origin is types.UnionType or origin is Union:
-            non_none_args = [a for a in args if a is not type(None)]
+            non_none_args = [a for a in get_union_members(field_type) if a is not type(None)]
             if len(non_none_args) > 1:
                 variant_handles = [self.__build_item_field(a, nested_naming_case) for a in non_none_args]
                 return self.__builder.union_field(name, optional, variant_handles, **kwargs)
@@ -1006,6 +1038,13 @@ def _contains_union(tp: Any) -> bool:
     if origin is types.UnionType or origin is Union:
         return True
     return any(_contains_union(arg) for arg in get_args(tp))
+
+
+def _contains_decimal(tp: Any) -> bool:
+    tp = unwrap_type_alias(tp)
+    if isinstance(tp, NewType):
+        return _contains_decimal(tp.__supertype__)
+    return tp is decimal.Decimal or any(_contains_decimal(arg) for arg in get_args(tp))
 
 
 def _ordered_key(tp: Any) -> Any:

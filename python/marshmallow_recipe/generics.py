@@ -1,3 +1,4 @@
+import contextlib
 import dataclasses
 import datetime
 import decimal
@@ -6,7 +7,7 @@ import types
 import typing
 import uuid
 from collections.abc import Mapping
-from typing import Annotated, Any, Generic, Literal, NewType, TypeAliasType, TypeVar, Union, get_args, get_origin
+from typing import Annotated, Any, Generic, Literal, Never, NewType, TypeAliasType, TypeVar, Union, get_args, get_origin
 
 _GenericAlias: type[typing._GenericAlias] = typing._GenericAlias  # ty: ignore[missing-attribute]  # noqa: SLF001
 
@@ -28,6 +29,15 @@ def unwrap_type_alias(cls: Any) -> Any:
 
 def is_union_type(t: Any) -> bool:
     return isinstance(t, types.UnionType) or get_origin(t) is Union
+
+
+def get_union_members(t: Any) -> list[Any]:
+    """Return the members of the union ``t`` with the unions behind type aliases flattened."""
+    members = []
+    for member in get_args(t):
+        unwrapped = unwrap_type_alias(member)
+        members.extend(get_union_members(unwrapped) if is_union_type(unwrapped) else [member])
+    return members
 
 
 _DICT_KEY_TYPES: frozenset[type] = frozenset(
@@ -108,6 +118,33 @@ def get_fields_type_map(cls: type) -> FieldsTypeMap:
         f.name: build_subscripted_type(field_type_hints[f.name], class_type_var_map.get(fields_class_map[f.name], {}))
         for f in dataclasses.fields(origin)
     }
+
+
+def inherits_field(cls: type, base: type, name: str) -> bool:
+    """Return whether ``cls`` takes the field ``name`` from ``base`` unchanged, whatever the arguments of ``cls`` are."""
+    base_origin = get_origin(base) or base
+    if base_origin not in cls.__mro__:
+        return False
+
+    owner = get_fields_class_map(cls)[name]
+    if owner is not get_fields_class_map(base_origin)[name]:
+        return False
+
+    with contextlib.suppress(Exception):
+        if typing.get_type_hints(cls)[name] != typing.get_type_hints(owner)[name]:
+            return False
+
+    field_type = typing.get_type_hints(owner, include_extras=True)[name]
+    params: Any = (field_type,) if isinstance(field_type, TypeVar) else _get_params(field_type)
+    if not params:
+        return True
+
+    any_cls: Any = cls
+    if class_params := _get_params(cls):
+        any_cls = any_cls[(Never,) * len(class_params)]
+    type_var_map = get_class_type_var_map(any_cls).get(owner, {})
+    base_type_var_map = get_class_type_var_map(base)[owner]
+    return all(type_var_map.get(param) == base_type_var_map[param] for param in params)
 
 
 def get_fields_class_map(cls: type) -> FieldsClassMap:

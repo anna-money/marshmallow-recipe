@@ -1,7 +1,7 @@
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString};
 
-use crate::container::{DataclassRegistry, FieldContainer};
+use crate::container::{DataclassRegistry, DumpContext, FieldContainer};
 use crate::error::{SerializationError, accumulate_entry_error, pyerrors_to_serialization_error};
 use crate::utils::{call_validator, get_mapping_abc};
 
@@ -86,7 +86,7 @@ pub fn load_from_py(
 }
 
 pub fn dump_to_py(
-    registry: &DataclassRegistry,
+    ctx: &DumpContext<'_>,
     value: &Bound<'_, PyAny>,
     key_schema: Option<&FieldContainer>,
     value_schema: &FieldContainer,
@@ -104,7 +104,7 @@ pub fn dump_to_py(
 
     for (k, v) in dict.iter() {
         let mut failed_key: Option<String> = None;
-        let dumped_key = key_schema.and_then(|schema| match schema.dump_to_py(registry, &k) {
+        let dumped_key = key_schema.and_then(|schema| match schema.dump_to_py(ctx, &k) {
             Ok(dumped) => Some(dumped.into_bound(py)),
             Err(ref e) => {
                 let raw = k.str().map_or_else(|_| String::new(), |s| s.to_string());
@@ -138,7 +138,7 @@ pub fn dump_to_py(
             continue;
         }
 
-        match value_schema.dump_to_py(registry, &v) {
+        match value_schema.dump_to_py(ctx, &v) {
             Ok(dumped) => {
                 if failed_key.is_none() {
                     result

@@ -1,7 +1,7 @@
 use pyo3::intern;
 use pyo3::prelude::*;
 
-use crate::container::{DataclassRegistry, FieldContainer};
+use crate::container::{DataclassRegistry, DumpContext, FieldContainer};
 use crate::error::SerializationError;
 
 pub fn load_from_py(
@@ -20,21 +20,25 @@ pub fn load_from_py(
     Err(SerializationError::collect_list(py, errors))
 }
 
-pub fn dump_to_py(
-    registry: &DataclassRegistry,
-    value: &Bound<'_, PyAny>,
-    variants: &[FieldContainer],
+/// Dumps as the first variant that accepts the value, unless the value is broken: see [`DumpContext`].
+pub fn dump_first_match<V>(
+    py: Python<'_>,
+    ctx: &DumpContext<'_>,
+    variants: &[V],
+    dump: impl Fn(&V) -> Result<Py<PyAny>, SerializationError>,
 ) -> Result<Py<PyAny>, SerializationError> {
-    let py = value.py();
-    for variant in variants {
-        if let Ok(result) = variant.dump_to_py(registry, value) {
-            return Ok(result);
-        }
-    }
+    let broken_before = ctx.broken.replace(false);
+    let result = variants
+        .iter()
+        .map(dump)
+        .find(|result| result.is_ok() || ctx.broken.get());
+    ctx.broken.set(broken_before || ctx.broken.get());
 
-    Err(SerializationError::Single(
-        intern!(py, "Value does not match any union variant")
-            .clone()
-            .unbind(),
-    ))
+    result.unwrap_or_else(|| {
+        Err(SerializationError::Single(
+            intern!(py, "Value does not match any union variant")
+                .clone()
+                .unbind(),
+        ))
+    })
 }

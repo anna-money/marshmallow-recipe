@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use pyo3::intern;
@@ -5,8 +6,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyList, PyString, PyTuple};
 
 use crate::container::{
-    DataclassContainer, DataclassField, DataclassRegistry, FieldCommon, FieldContainer,
-    LoadStrategy, PrimitiveContainer, TypeContainer,
+    DataclassContainer, DataclassField, DataclassRegistry, DumpContext, FieldCommon,
+    FieldContainer, LoadStrategy, PrimitiveContainer, TypeContainer,
 };
 use crate::fields::collection::CollectionKind;
 use crate::fields::datetime::parse_datetime_format;
@@ -30,7 +31,13 @@ impl Container {
 
     fn dump(&self, py: Python<'_>, obj: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         self.inner
-            .dump_to_py(&self.registry, obj)
+            .dump_to_py(
+                &DumpContext {
+                    registry: &self.registry,
+                    broken: Cell::new(false),
+                },
+                obj,
+            )
             .map_err(|e| e.to_validation_err(py))
     }
 }
@@ -282,7 +289,7 @@ fn build_field_common(
     kwargs: &Bound<'_, PyAny>,
     invalid_error: Py<PyString>,
 ) -> PyResult<FieldCommon> {
-    let default_value = extract_optional_py(kwargs, "default_value");
+    let default_value = kwargs.get_item("default_value").ok().map(Bound::unbind);
     let default_factory = extract_optional_py(kwargs, "default_factory");
     let required_error = extract_optional_py_string(kwargs, "required_error")?;
     let none_error = extract_optional_py_string(kwargs, "none_error")?;
@@ -1011,13 +1018,14 @@ impl ContainerBuilder {
         DataclassHandle(idx)
     }
 
-    #[pyo3(signature = (handle, cls, fields, *, load_strategy=LoadStrategy::Kwargs, ignore_none=true, pre_loads=vec![]))]
+    #[pyo3(signature = (handle, cls, fields, *, validates_as, load_strategy=LoadStrategy::Kwargs, ignore_none=true, pre_loads=vec![]))]
     fn finalize_dataclass(
         &mut self,
         py: Python<'_>,
         handle: DataclassHandle,
         cls: Py<PyAny>,
         fields: Vec<FieldHandle>,
+        validates_as: Py<PyAny>,
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
@@ -1029,6 +1037,7 @@ impl ContainerBuilder {
             load_strategy,
             ignore_none,
             pre_loads,
+            validates_as,
         )?;
         self.dataclasses.insert(handle.0, container);
         Ok(())
@@ -1166,8 +1175,10 @@ impl ContainerBuilder {
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
+        validates_as: Py<PyAny>,
     ) -> PyResult<DataclassContainer> {
-        let mut container = DataclassContainer::new(cls, load_strategy, ignore_none, pre_loads);
+        let mut container =
+            DataclassContainer::new(cls, load_strategy, ignore_none, pre_loads, validates_as);
 
         for handle in fields {
             let builder_field = self.fields.get(handle.0).ok_or_else(|| {
