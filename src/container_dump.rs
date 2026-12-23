@@ -254,14 +254,15 @@ impl DataclassContainer {
         Ok(result.into_any().unbind())
     }
 
-    /// Marks the instance as broken by an invalid `field`, unless its own class may accept the value there.
+    /// Marks the instance as broken by an invalid `field`, unless its own class may accept the value there or
+    /// its field cannot be resolved.
     fn mark_broken(&self, ctx: &DumpContext<'_>, value: &Bound<'_, PyAny>, field: &DataclassField) {
         let py = value.py();
         if self
             .validates_as
             .call1(py, (value.get_type(), &field.name_interned))
             .and_then(|result| result.is_truthy(py))
-            .unwrap_or(true)
+            .unwrap_or(false)
         {
             ctx.broken.set(true);
         }
