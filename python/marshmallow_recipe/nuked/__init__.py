@@ -236,7 +236,10 @@ def _validates_field_as(
         return False
 
     opts, subclass_opts = _analyze_dataclass_options(cls, None), _analyze_dataclass_options(subclass, None)
-    if none_value_handling is None and opts.none_value_handling != subclass_opts.none_value_handling:
+    origin: Any = opts.cls
+    field = origin.__dataclass_fields__[name]
+    has_default = field.default is not dataclasses.MISSING or field.default_factory is not dataclasses.MISSING
+    if has_default and none_value_handling is None and opts.none_value_handling != subclass_opts.none_value_handling:
         return False
     return (
         decimal_places is not MISSING

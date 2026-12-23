@@ -1,3 +1,4 @@
+import contextlib
 import dataclasses
 import datetime
 import decimal
@@ -129,8 +130,9 @@ def inherits_field(cls: type, base: type, name: str) -> bool:
     if owner is not get_fields_class_map(base_origin)[name]:
         return False
 
-    if typing.get_type_hints(cls)[name] != typing.get_type_hints(owner)[name]:
-        return False
+    with contextlib.suppress(NameError):
+        if typing.get_type_hints(cls)[name] != typing.get_type_hints(owner)[name]:
+            return False
 
     field_type = typing.get_type_hints(owner, include_extras=True)[name]
     params: Any = (field_type,) if isinstance(field_type, TypeVar) else _get_params(field_type)
@@ -140,9 +142,9 @@ def inherits_field(cls: type, base: type, name: str) -> bool:
     any_cls: Any = cls
     if class_params := _get_params(cls):
         any_cls = any_cls[(Never,) * len(class_params)]
-    type_var_map = get_class_type_var_map(any_cls)[owner]
+    type_var_map = get_class_type_var_map(any_cls).get(owner, {})
     base_type_var_map = get_class_type_var_map(base)[owner]
-    return all(type_var_map[param] == base_type_var_map[param] for param in params)
+    return all(type_var_map.get(param) == base_type_var_map[param] for param in params)
 
 
 def get_fields_class_map(cls: type) -> FieldsClassMap:

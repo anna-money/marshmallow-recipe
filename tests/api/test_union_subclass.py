@@ -45,6 +45,22 @@ class GenericChild[T](Base):
 
 
 @dataclasses.dataclass(kw_only=True)
+class ChildWithUnresolvedAnnotation[T](GenericBase[T]):
+    extra: "Unresolved | None" = None  # noqa: F821  # ty: ignore[unresolved-reference]
+
+
+@dataclasses.dataclass(kw_only=True)
+class ChildOfUnsubscriptedBase(GenericBase):
+    pass
+
+
+@mr.options(none_value_handling=mr.NoneValueHandling.INCLUDE)
+@dataclasses.dataclass(kw_only=True)
+class ChildWithNoneIncluded(Child):
+    pass
+
+
+@dataclasses.dataclass(kw_only=True)
 class ConcreteGenericChild(GenericChild[int]):
     pass
 
@@ -176,6 +192,9 @@ BROKEN_CHILDREN = [
     pytest.param(build_untyped(Grandchild, name="a", x=None, y=1, z=2), {"x": [REQUIRED_ERROR]}, id="grandchild"),
     pytest.param(build_untyped(TitledGrandchild, name="a", x=None, y=1), {"x": [REQUIRED_ERROR]}, id="with_options"),
     pytest.param(
+        build_untyped(ChildWithNoneIncluded, name="a", x=None, y=1), {"x": [REQUIRED_ERROR]}, id="with_none_included"
+    ),
+    pytest.param(
         build_child_without_attribute(), ["AttributeError: 'Child' object has no attribute 'x'"], id="without_attribute"
     ),
 ]
@@ -246,6 +265,18 @@ class TestUnionSubclassDump:
                 IntPair(name="a", pairs={1: ["b"]}),
                 b'{"value":{"name":"a","pairs":{"1":["b"]}}}',
                 id="partly_bound_child",
+            ),
+            pytest.param(
+                GenericBase[int] | GenericBase[str],
+                ChildWithUnresolvedAnnotation(value="a"),
+                b'{"value":{"value":"a"}}',
+                id="child_with_unresolved_annotation",
+            ),
+            pytest.param(
+                GenericBase[int] | GenericBase[str],
+                ChildOfUnsubscriptedBase(value="a"),
+                b'{"value":{"value":"a"}}',
+                id="child_of_unsubscripted_base",
             ),
             pytest.param(
                 Base | UndecoratedChild,
