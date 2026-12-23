@@ -67,8 +67,9 @@ class GrandchildWithValidator(ChildWithValidator):
 
 @mr.options(decimal_places=2)
 @dataclasses.dataclass(kw_only=True)
-class Price:
+class Price(Base):
     amount: decimal.Decimal
+    count: int = 0
 
 
 @mr.options(decimal_places=4)
@@ -86,6 +87,25 @@ class WithNoneIncluded:
 @mr.options(none_value_handling=mr.NoneValueHandling.IGNORE)
 @dataclasses.dataclass(kw_only=True)
 class WithNoneIgnored(WithNoneIncluded):
+    pass
+
+
+@dataclasses.dataclass(kw_only=True)
+class Pair[K, V](Base):
+    pairs: dict[K, list[V]]
+
+
+@dataclasses.dataclass(kw_only=True)
+class IntPair[V](Pair[int, V]):
+    pass
+
+
+class UndecoratedChild(Base):
+    name: int  # ty: ignore[incompatible-attribute-override]
+
+
+@dataclasses.dataclass(kw_only=True)
+class ConflictingBases(ConcreteChild, GenericBase[int]):  # ty: ignore[invalid-generic-class]
     pass
 
 
@@ -211,9 +231,27 @@ class TestUnionSubclassDump:
             ),
             pytest.param(
                 Price | PrecisePrice,
-                PrecisePrice(amount=decimal.Decimal("1.2345")),
-                b'{"value":{"amount":"1.2345"}}',
+                PrecisePrice(name="a", amount=decimal.Decimal("1.2345")),
+                b'{"value":{"name":"a","amount":"1.2345","count":0}}',
                 id="child_with_other_decimal_places",
+            ),
+            pytest.param(
+                Pair[int, int] | Pair[int, str],
+                Pair(name="a", pairs={1: ["b"]}),
+                b'{"value":{"name":"a","pairs":{"1":["b"]}}}',
+                id="same_class_other_second_argument",
+            ),
+            pytest.param(
+                Pair[int, int] | IntPair[str],
+                IntPair(name="a", pairs={1: ["b"]}),
+                b'{"value":{"name":"a","pairs":{"1":["b"]}}}',
+                id="partly_bound_child",
+            ),
+            pytest.param(
+                Base | UndecoratedChild,
+                build_untyped(UndecoratedChild, name=1),
+                b'{"value":{"name":1}}',
+                id="undecorated_child",
             ),
             pytest.param(VirtualBase | Base, Base(name="a"), b'{"value":{"name":"a"}}', id="virtual_base"),
         ],
@@ -307,12 +345,31 @@ class TestNukedUnionSubclassDump:
                 {"value": ["Not a valid integer."]},
                 id="concrete_child_of_generic",
             ),
+            pytest.param(
+                ConcreteChild | GenericBase[float],
+                build_untyped(ConflictingBases, value=1.5, extra="a"),
+                {"value": ["Not a valid string."]},
+                id="conflicting_bases",
+            ),
+            pytest.param(
+                Price | Base,
+                build_untyped(PrecisePrice, name="a", amount=decimal.Decimal("1"), count="b"),
+                {"count": ["Not a valid integer."]},
+                id="child_with_other_decimal_places",
+            ),
         ],
     )
     def test_broken_generic_child_is_not_dumped_as_base(self, value_type: Any, value: Any, errors: Any) -> None:
         with pytest.raises(marshmallow.ValidationError) as exc:
             mr.nuked.dump(ValueOf[value_type], ValueOf[Any](value=value))
         assert exc.value.messages == {"value": errors}
+
+    def test_decimal_places_of_call(self) -> None:
+        cls: Any = Price | Base
+        value = PrecisePrice(name="a", amount=decimal.Decimal("1.2345"))
+        with pytest.raises(marshmallow.ValidationError) as exc:
+            mr.nuked.dump(cls, value, decimal_places=2)
+        assert exc.value.messages == {"amount": ["Not a valid number."]}
 
     def test_valid_neighbour_does_not_hide_broken_child(self) -> None:
         cls: Any = list[Child | int] | list[Base]

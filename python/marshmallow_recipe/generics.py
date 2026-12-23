@@ -121,8 +121,15 @@ def get_fields_type_map(cls: type) -> FieldsTypeMap:
 
 def inherits_field(cls: type, base: type, name: str) -> bool:
     """Return whether ``cls`` takes the field ``name`` from ``base`` unchanged, whatever the arguments of ``cls`` are."""
+    base_origin = get_origin(base) or base
+    if base_origin not in cls.__mro__:
+        return False
+
     owner = get_fields_class_map(cls)[name]
-    if owner is not get_fields_class_map(get_origin(base) or base)[name]:
+    if owner is not get_fields_class_map(base_origin)[name]:
+        return False
+
+    if typing.get_type_hints(cls)[name] != typing.get_type_hints(owner)[name]:
         return False
 
     field_type = typing.get_type_hints(owner, include_extras=True)[name]
