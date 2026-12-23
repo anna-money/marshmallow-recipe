@@ -261,7 +261,7 @@ impl DataclassContainer {
             .validates_as
             .call1(py, (value.get_type(), &field.name_interned))
             .and_then(|result| result.is_truthy(py))
-            .unwrap_or(false)
+            .unwrap_or(true)
         {
             ctx.broken.set(true);
         }

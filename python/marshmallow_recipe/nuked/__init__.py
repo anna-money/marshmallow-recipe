@@ -228,15 +228,20 @@ def _analyze_dataclass_options(cls: Any, naming_case: NamingCase | None) -> _Dat
     )
 
 
-@functools.cache
-def _validates_field_as(cls: type, subclass: type, name: str) -> bool:
-    """Return whether an invalid field ``name`` of ``cls`` is always invalid in ``subclass`` too."""
+def _validates_field_as(
+    none_value_handling: NoneValueHandling | None, decimal_places: int | None, cls: type, subclass: type, name: str
+) -> bool:
+    """Return whether a value that is invalid in the field ``name`` of ``cls`` is invalid in ``subclass`` too."""
     if not inherits_field(subclass, cls, name):
         return False
+
     opts, subclass_opts = _analyze_dataclass_options(cls, None), _analyze_dataclass_options(subclass, None)
-    return (opts.decimal_places, opts.none_value_handling) == (
-        subclass_opts.decimal_places,
-        subclass_opts.none_value_handling,
+    if none_value_handling is None and opts.none_value_handling != subclass_opts.none_value_handling:
+        return False
+    return (
+        decimal_places is not MISSING
+        or opts.decimal_places == subclass_opts.decimal_places
+        or not _contains_decimal(get_fields_type_map(cls)[name])
     )
 
 
@@ -400,7 +405,9 @@ class _BuildContext:
             load_strategy=load_strategy,
             ignore_none=self.__resolve_ignore_none(opts),
             pre_loads=pre_loads,
-            validates_as=functools.partial(_validates_field_as, cls),
+            validates_as=functools.cache(
+                functools.partial(_validates_field_as, self.__none_value_handling, self.__decimal_places, cls)
+            ),
         )
         return handle
 
@@ -1028,6 +1035,13 @@ def _contains_union(tp: Any) -> bool:
     if origin is types.UnionType or origin is Union:
         return True
     return any(_contains_union(arg) for arg in get_args(tp))
+
+
+def _contains_decimal(tp: Any) -> bool:
+    tp = unwrap_type_alias(tp)
+    if isinstance(tp, NewType):
+        return _contains_decimal(tp.__supertype__)
+    return tp is decimal.Decimal or any(_contains_decimal(arg) for arg in get_args(tp))
 
 
 def _ordered_key(tp: Any) -> Any:
