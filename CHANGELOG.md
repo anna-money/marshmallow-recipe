@@ -6,9 +6,8 @@
 ## v0.0.112 (2026-12-27)
 
 * **Breaking:** [Reject `None` in `mr.nuked.dump` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/339)
-  * `None` where the type is not optional (a required field, a collection item, a `dict` key or value, the root value) raises `ValidationError`; before, `mr.nuked.dump` left the field out or dumped `null`. With `NoneValueHandling.INCLUDE` this includes a field with a default.
-  * An invalid `Child` is an error in `Child | Base` and `list[Child] | list[Base]`; before, it was dumped as `Base`.
-  * Smaller fixes along the way: a field declared as `value: int = None` loads as `None` when it is absent, `validate_item` is not called for `None` on dump, `mr.MISSING` in a field without a default is a validation error, and `Annotated[Alias, ...]` is optional when `Alias` is.
+  * `None` where the type is not optional is a validation error; before, `mr.nuked.dump` left the field out or dumped `null`.
+  * An invalid `Child` in `Child | Base` is a validation error; before, it was dumped as `Base`.
 
 
 ## v0.0.111 (2026-11-26)
