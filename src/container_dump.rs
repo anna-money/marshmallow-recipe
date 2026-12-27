@@ -2,9 +2,7 @@ use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
-use crate::container::{
-    DataclassContainer, DataclassField, DumpContext, FieldContainer, TypeContainer,
-};
+use crate::container::{DataclassContainer, DumpContext, FieldContainer, TypeContainer};
 use crate::error::{
     SerializationError, accumulate_entry_error, accumulate_error, null_error, push_required_error,
     pyerrors_to_serialization_error,
@@ -164,22 +162,32 @@ impl FieldContainer {
             Self::Nested {
                 dataclass_index, ..
             } => ctx.registry.get(*dataclass_index).dump_to_py(ctx, value),
-            Self::Union { variants, .. } => {
-                union::dump_first_match(py, ctx, variants, |variant| variant.dump_to_py(ctx, value))
-            }
+            Self::Union { variants, .. } => union::dump_to_py(ctx, value, variants),
         }
     }
 }
 
 impl DataclassContainer {
+    /// Once a class has rejected an instance, only the same class (with other type arguments) or its subclass may dump
+    /// it: any other variant of a union would silently lose fields.
     pub fn dump_to_py(
         &self,
         ctx: &DumpContext<'_>,
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();
+        let cls = self.cls.bind(py);
+        let address = value.as_ptr() as usize;
 
-        if !value.is_instance(self.cls.bind(py)).unwrap_or(false) {
+        if !value.is_instance(cls).unwrap_or(false)
+            || ctx
+                .rejected
+                .borrow()
+                .get(&address)
+                .is_some_and(|(_, rejected_by)| {
+                    !cls.is_subclass(rejected_by.bind(py)).unwrap_or(false)
+                })
+        {
             return Err(SerializationError::Single(
                 intern!(
                     py,
@@ -190,6 +198,22 @@ impl DataclassContainer {
             ));
         }
 
+        let result = self.dump_fields(ctx, value);
+        let mut rejected = ctx.rejected.borrow_mut();
+        if result.is_err() {
+            rejected.insert(address, (value.clone().unbind(), self.cls.clone_ref(py)));
+        } else {
+            rejected.remove(&address);
+        }
+        result
+    }
+
+    fn dump_fields(
+        &self,
+        ctx: &DumpContext<'_>,
+        value: &Bound<'_, PyAny>,
+    ) -> Result<Py<PyAny>, SerializationError> {
+        let py = value.py();
         let missing_sentinel = crate::utils::get_missing_sentinel(py)
             .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
 
@@ -201,16 +225,18 @@ impl DataclassContainer {
                 continue;
             }
 
-            let py_value = match dc_field.slot_offset.and_then(|offset| unsafe {
-                crate::slots::get_slot_value_direct(py, value, offset)
-            }) {
-                Some(v) => v,
+            let py_value = match dc_field.slot_offset {
+                Some(offset) => {
+                    match unsafe { crate::slots::get_slot_value_direct(py, value, offset) } {
+                        Some(v) => v,
+                        None => value
+                            .getattr(dc_field.name_interned.bind(py))
+                            .map_err(|e| SerializationError::simple(py, &e.to_string()))?,
+                    }
+                }
                 None => value
                     .getattr(dc_field.name_interned.bind(py))
-                    .map_err(|e| {
-                        self.mark_broken(ctx, value, dc_field);
-                        SerializationError::simple(py, &e.to_string())
-                    })?,
+                    .map_err(|e| SerializationError::simple(py, &e.to_string()))?,
             };
 
             if py_value.is(missing_sentinel.as_any()) || (py_value.is_none() && self.ignore_none) {
@@ -220,7 +246,6 @@ impl DataclassContainer {
                     && !common.optional
                     && !matches!(dc_field.field, FieldContainer::Any { .. })
                 {
-                    self.mark_broken(ctx, value, dc_field);
                     push_required_error(
                         py,
                         &mut errors,
@@ -241,7 +266,6 @@ impl DataclassContainer {
                         .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
                 }
                 Err(ref e) => {
-                    self.mark_broken(ctx, value, dc_field);
                     accumulate_error(py, &mut errors, dc_field.data_key_interned.bind(py), e);
                 }
             }
@@ -252,20 +276,6 @@ impl DataclassContainer {
         }
 
         Ok(result.into_any().unbind())
-    }
-
-    /// Marks the instance as broken by an invalid `field`, unless its own class may accept the value there or
-    /// its field cannot be resolved.
-    fn mark_broken(&self, ctx: &DumpContext<'_>, value: &Bound<'_, PyAny>, field: &DataclassField) {
-        let py = value.py();
-        if self
-            .validates_as
-            .call1(py, (value.get_type(), &field.name_interned))
-            .and_then(|result| result.is_truthy(py))
-            .unwrap_or(false)
-        {
-            ctx.broken.set(true);
-        }
     }
 }
 
@@ -386,7 +396,16 @@ impl TypeContainer {
                     .map_err(|e| SerializationError::simple(py, &e.to_string()))
             }
             Self::Union { variants } => {
-                union::dump_first_match(py, ctx, variants, |variant| variant.dump_to_py(ctx, value))
+                for variant in variants {
+                    if let Ok(result) = variant.dump_to_py(ctx, value) {
+                        return Ok(result);
+                    }
+                }
+                Err(SerializationError::Single(
+                    intern!(py, "Value does not match any union variant")
+                        .clone()
+                        .unbind(),
+                ))
             }
         }
     }

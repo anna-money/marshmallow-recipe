@@ -3,10 +3,10 @@
 * [Fix a crash in `mr.nuked` when a list changes while it is dumped or loaded, or yields a different number of items than its `len`](https://github.com/anna-money/marshmallow-recipe/pull/340)
 
 
-## v0.0.112 (2026-12-22)
+## v0.0.112 (2026-12-27)
 
 * **Breaking:** [Reject `None` in `mr.nuked.dump` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/339)
-  * `None` in a required field, or in a collection item or a `dict` value whose type is not optional, raises `ValidationError`; before, `mr.nuked.dump` left the field out or dumped `null`.
+  * `None` where the type is not optional (a required field, a collection item, a `dict` key or value, the root value) raises `ValidationError`; before, `mr.nuked.dump` left the field out or dumped `null`. With `NoneValueHandling.INCLUDE` this includes a field with a default.
   * An invalid `Child` is an error in `Child | Base` and `list[Child] | list[Base]`; before, it was dumped as `Base`.
   * Smaller fixes along the way: a field declared as `value: int = None` loads as `None` when it is absent, `validate_item` is not called for `None` on dump, `mr.MISSING` in a field without a default is a validation error, and `Annotated[Alias, ...]` is optional when `Alias` is.
 

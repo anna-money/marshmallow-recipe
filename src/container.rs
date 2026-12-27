@@ -1,8 +1,8 @@
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use pyo3::prelude::*;
-use pyo3::types::PyString;
+use pyo3::types::{PyString, PyType};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[pyclass(eq, eq_int, from_py_object)]
@@ -399,13 +399,12 @@ impl std::fmt::Debug for FieldContainer {
 }
 
 pub struct DataclassContainer {
-    pub cls: Py<PyAny>,
+    pub cls: Py<PyType>,
     pub fields: Vec<DataclassField>,
     pub field_lookup: HashMap<String, usize>,
     pub load_strategy: LoadStrategy,
     pub ignore_none: bool,
     pub pre_loads: Vec<Py<PyAny>>,
-    pub validates_as: Py<PyAny>,
 }
 
 impl Clone for DataclassContainer {
@@ -417,18 +416,16 @@ impl Clone for DataclassContainer {
             load_strategy: self.load_strategy,
             ignore_none: self.ignore_none,
             pre_loads: self.pre_loads.iter().map(|f| f.clone_ref(py)).collect(),
-            validates_as: self.validates_as.clone_ref(py),
         })
     }
 }
 
 impl DataclassContainer {
     pub fn new(
-        cls: Py<PyAny>,
+        cls: Py<PyType>,
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
-        validates_as: Py<PyAny>,
     ) -> Self {
         Self {
             cls,
@@ -437,7 +434,6 @@ impl DataclassContainer {
             load_strategy,
             ignore_none,
             pre_loads,
-            validates_as,
         }
     }
 
@@ -471,11 +467,13 @@ impl DataclassRegistry {
     }
 }
 
-/// `broken` is set once a dataclass instance has an invalid value in a field of its own class. Another variant
-/// of a union could only dump such an instance without that field, so the whole dump fails instead.
+/// Instances that failed to dump, by address, each with the class that rejected it. Holding the instance keeps its
+/// address from being reused.
+pub type Rejections = HashMap<usize, (Py<PyAny>, Py<PyType>)>;
+
 pub struct DumpContext<'a> {
     pub registry: &'a DataclassRegistry,
-    pub broken: Cell<bool>,
+    pub rejected: RefCell<Rejections>,
 }
 
 pub struct PrimitiveContainer {

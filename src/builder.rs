@@ -1,9 +1,9 @@
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use pyo3::intern;
 use pyo3::prelude::*;
-use pyo3::types::{PyList, PyString, PyTuple};
+use pyo3::types::{PyList, PyString, PyTuple, PyType};
 
 use crate::container::{
     DataclassContainer, DataclassField, DataclassRegistry, DumpContext, FieldCommon,
@@ -34,7 +34,7 @@ impl Container {
             .dump_to_py(
                 &DumpContext {
                     registry: &self.registry,
-                    broken: Cell::new(false),
+                    rejected: RefCell::default(),
                 },
                 obj,
             )
@@ -1018,14 +1018,13 @@ impl ContainerBuilder {
         DataclassHandle(idx)
     }
 
-    #[pyo3(signature = (handle, cls, fields, *, validates_as, load_strategy=LoadStrategy::Kwargs, ignore_none=true, pre_loads=vec![]))]
+    #[pyo3(signature = (handle, cls, fields, *, load_strategy=LoadStrategy::Kwargs, ignore_none=true, pre_loads=vec![]))]
     fn finalize_dataclass(
         &mut self,
         py: Python<'_>,
         handle: DataclassHandle,
-        cls: Py<PyAny>,
+        cls: Py<PyType>,
         fields: Vec<FieldHandle>,
-        validates_as: Py<PyAny>,
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
@@ -1037,7 +1036,6 @@ impl ContainerBuilder {
             load_strategy,
             ignore_none,
             pre_loads,
-            validates_as,
         )?;
         self.dataclasses.insert(handle.0, container);
         Ok(())
@@ -1170,15 +1168,13 @@ impl ContainerBuilder {
     fn __build_dataclass_container(
         &self,
         py: Python<'_>,
-        cls: Py<PyAny>,
+        cls: Py<PyType>,
         fields: Vec<FieldHandle>,
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
-        validates_as: Py<PyAny>,
     ) -> PyResult<DataclassContainer> {
-        let mut container =
-            DataclassContainer::new(cls, load_strategy, ignore_none, pre_loads, validates_as);
+        let mut container = DataclassContainer::new(cls, load_strategy, ignore_none, pre_loads);
 
         for handle in fields {
             let builder_field = self.fields.get(handle.0).ok_or_else(|| {

@@ -88,15 +88,12 @@ pub fn push_required_error<'py>(
     name: &Bound<'py, PyString>,
     common: &FieldCommon,
 ) {
-    let error = SerializationError::Single(common.required_error.as_ref().map_or_else(
-        || {
-            intern!(py, "Missing data for required field.")
-                .clone()
-                .unbind()
-        },
-        |s| s.clone_ref(py),
-    ));
-    accumulate_error(py, errors, name, &error);
+    let err_list = common.required_error.as_ref().map_or_else(
+        || PyList::new(py, [intern!(py, "Missing data for required field.")]).unwrap(),
+        |s| PyList::new(py, [s.bind(py)]).unwrap(),
+    );
+    let err_dict = errors.get_or_insert_with(|| PyDict::new(py));
+    let _ = err_dict.set_item(name, err_list);
 }
 
 pub fn accumulate_error<'py, K: IntoPyObject<'py>>(
