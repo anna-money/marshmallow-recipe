@@ -1,4 +1,4 @@
-## v0.0.113 (2026-11-09)
+## unreleased
 
 * [Dump an enum member or subclass in a `str`/`int`/`float` field as the plain builtin in both backends](https://github.com/anna-money/marshmallow-recipe/pull/336), part of [#332](https://github.com/anna-money/marshmallow-recipe/issues/332)
   * A `StrEnum` member in a `str` field dumps as `"a"` of type `str`; before, `mr.nuked.dump` returned the `StrEnum` member itself. The same holds for `int` (`IntEnum`, `IntFlag`, `int` subclasses) and `float` fields, inside `list`/`set`/`frozenset`/`tuple` items, `dict` values, `Optional` and unions.
