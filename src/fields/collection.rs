@@ -111,30 +111,37 @@ pub fn dump_to_py(
         return Err(SerializationError::Single(invalid_error.clone_ref(py)));
     }
 
-    let values = value
-        .try_iter()
-        .map_err(|_| SerializationError::Single(invalid_error.clone_ref(py)))?
-        .collect::<PyResult<Vec<_>>>()
+    let size = value
+        .len()
         .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
 
-    validate_length(py, values.len(), min_length, max_length)?;
+    validate_length(py, size, min_length, max_length)?;
 
-    let mut items = Vec::with_capacity(values.len());
+    let mut items = Vec::with_capacity(size);
     let mut errors: Option<Bound<'_, PyDict>> = None;
 
-    for (idx, item_value) in values.iter().enumerate() {
+    let iter = value
+        .try_iter()
+        .map_err(|_| SerializationError::Single(invalid_error.clone_ref(py)))?;
+    let mut idx = 0usize;
+
+    for item_result in iter {
+        let item_value = item_result.map_err(|e| SerializationError::simple(py, &e.to_string()))?;
+
         if let Some(validator) = item_validator
-            && let Ok(Some(err_list)) = call_validator(py, validator, item_value)
+            && let Ok(Some(err_list)) = call_validator(py, validator, &item_value)
         {
             let e = pyerrors_to_serialization_error(py, &err_list);
             accumulate_error(py, &mut errors, idx, &e);
+            idx += 1;
             continue;
         }
 
-        match item.dump_to_py(registry, item_value) {
+        match item.dump_to_py(registry, &item_value) {
             Ok(dumped) => items.push(dumped),
             Err(ref e) => accumulate_error(py, &mut errors, idx, e),
         }
+        idx += 1;
     }
 
     if let Some(errors) = errors {

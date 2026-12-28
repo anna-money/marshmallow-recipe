@@ -259,12 +259,11 @@ impl TypeContainer {
                 let list = value.cast::<PyList>().map_err(|_| {
                     SerializationError::Single(intern!(py, "Expected a list").clone().unbind())
                 })?;
-                let values: Vec<_> = list.iter().collect();
-                let mut items = Vec::with_capacity(values.len());
+                let mut items = Vec::with_capacity(list.len());
                 let mut errors: Option<Bound<'_, PyDict>> = None;
 
-                for (idx, v) in values.iter().enumerate() {
-                    match item.dump_to_py(registry, v) {
+                for (idx, v) in list.iter().enumerate() {
+                    match item.dump_to_py(registry, &v) {
                         Ok(dumped) => items.push(dumped),
                         Err(ref e) => accumulate_error(py, &mut errors, idx, e),
                     }
