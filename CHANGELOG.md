@@ -1,4 +1,4 @@
-## v0.0.111 (2026-11-09)
+## unreleased
 
 * [Strip before validating on `mr.nuked.dump`, and stop running `post_load` on `mr.dump`](https://github.com/anna-money/marshmallow-recipe/pull/335), fixing part 1 of [#332](https://github.com/anna-money/marshmallow-recipe/issues/332)
   * `str_meta(strip_whitespaces=True, validate=mr.email_validate())` dumps `" a@b.co "` as `"a@b.co"`; before, `mr.nuked.dump` ran the validator on the unstripped value and raised `Not a valid email address.`. This holds for a plain, `Optional`, defaulted or `Annotated` field, for items of `list`, `set`, `frozenset`, `tuple` and `Sequence`, for `dict` values, for union variants and in nested dataclasses, and for `validate_item` on stripped items.
