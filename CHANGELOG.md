@@ -1,4 +1,4 @@
-## v0.0.113 (2026-12-22)
+## unreleased
 
 * [Support `mr.nuked.dump(obj)` without the type for non-generic dataclasses, as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/323)
   * **Breaking:** `mr.dump` and `mr.dump_many` require the type for a generic dataclass: `mr.dump(Page[int], page)`; before, they could sometimes take it from the instance.
