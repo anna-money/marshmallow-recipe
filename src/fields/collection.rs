@@ -4,7 +4,7 @@ use pyo3::types::{PyDict, PyFrozenSet, PyList, PySet, PyString, PyTuple};
 use crate::container::{DataclassRegistry, FieldContainer};
 use crate::error::{SerializationError, accumulate_error, pyerrors_to_serialization_error};
 use crate::fields::length::{LengthBound, validate_length};
-use crate::utils::{call_validator, new_presized_list};
+use crate::utils::call_validator;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CollectionKind {
@@ -111,44 +111,37 @@ pub fn dump_to_py(
         return Err(SerializationError::Single(invalid_error.clone_ref(py)));
     }
 
-    let size = value
-        .len()
+    let values = value
+        .try_iter()
+        .map_err(|_| SerializationError::Single(invalid_error.clone_ref(py)))?
+        .collect::<PyResult<Vec<_>>>()
         .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
 
-    validate_length(py, size, min_length, max_length)?;
+    validate_length(py, values.len(), min_length, max_length)?;
 
-    let result = new_presized_list(py, size);
+    let mut items = Vec::with_capacity(values.len());
     let mut errors: Option<Bound<'_, PyDict>> = None;
 
-    let iter = value
-        .try_iter()
-        .map_err(|_| SerializationError::Single(invalid_error.clone_ref(py)))?;
-    let mut idx = 0usize;
-
-    for item_result in iter {
-        let item_value = item_result.map_err(|e| SerializationError::simple(py, &e.to_string()))?;
-
+    for (idx, item_value) in values.iter().enumerate() {
         if let Some(validator) = item_validator
-            && let Ok(Some(err_list)) = call_validator(py, validator, &item_value)
+            && let Ok(Some(err_list)) = call_validator(py, validator, item_value)
         {
             let e = pyerrors_to_serialization_error(py, &err_list);
             accumulate_error(py, &mut errors, idx, &e);
-            idx += 1;
             continue;
         }
 
-        match item.dump_to_py(registry, &item_value) {
-            Ok(dumped) => unsafe {
-                pyo3::ffi::PyList_SET_ITEM(result.as_ptr(), idx.cast_signed(), dumped.into_ptr());
-            },
+        match item.dump_to_py(registry, item_value) {
+            Ok(dumped) => items.push(dumped),
             Err(ref e) => accumulate_error(py, &mut errors, idx, e),
         }
-        idx += 1;
     }
 
     if let Some(errors) = errors {
         return Err(SerializationError::Dict(errors.unbind()));
     }
 
-    Ok(result.into_any().unbind())
+    PyList::new(py, items)
+        .map(|l| l.into_any().unbind())
+        .map_err(|e| SerializationError::simple(py, &e.to_string()))
 }

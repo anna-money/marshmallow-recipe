@@ -17,7 +17,6 @@ use crate::fields::{
 use crate::slots::set_slot_value_direct;
 use crate::utils::{
     call_validator, extract_error_args, get_mapping_abc, get_missing_sentinel, get_object_cls,
-    new_presized_list,
 };
 
 const NESTED_ERROR: &str = "Invalid input type.";
@@ -708,18 +707,13 @@ impl TypeContainer {
                 let list = value.cast::<PyList>().map_err(|_| {
                     SerializationError::Single(intern!(py, "Expected a list").clone().unbind())
                 })?;
-                let result = new_presized_list(py, list.len());
+                let values: Vec<_> = list.iter().collect();
+                let mut items = Vec::with_capacity(values.len());
                 let mut errors: Option<Bound<'_, PyDict>> = None;
 
-                for (idx, v) in list.iter().enumerate() {
-                    match item.load_from_py(py, registry, &v) {
-                        Ok(py_val) => unsafe {
-                            pyo3::ffi::PyList_SET_ITEM(
-                                result.as_ptr(),
-                                idx.cast_signed(),
-                                py_val.into_ptr(),
-                            );
-                        },
+                for (idx, v) in values.iter().enumerate() {
+                    match item.load_from_py(py, registry, v) {
+                        Ok(py_val) => items.push(py_val),
                         Err(ref e) => accumulate_error(py, &mut errors, idx, e),
                     }
                 }
@@ -728,7 +722,9 @@ impl TypeContainer {
                     return Err(SerializationError::Dict(errors.unbind()));
                 }
 
-                Ok(result.into_any().unbind())
+                PyList::new(py, items)
+                    .map(|l| l.into_any().unbind())
+                    .map_err(|e| SerializationError::simple(py, &e.to_string()))
             }
             Self::Dict {
                 key: key_container,

@@ -3,7 +3,7 @@ import datetime
 import decimal
 import json
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Annotated, Any
 
 import marshmallow
@@ -15,6 +15,7 @@ from .conftest import (
     Address,
     CollectionHolder,
     ListOf,
+    ListWithOwnIter,
     OptionalListOf,
     Priority,
     Serializer,
@@ -204,6 +205,9 @@ class TestListDump:
             pytest.param(WithListMinLength, WithListMinLength(items=[1, 2, 3]), id="min_length_ok"),
             pytest.param(WithListMaxLength, WithListMaxLength(items=[1, 2]), id="max_length_ok"),
             pytest.param(WithListMinMaxLength, WithListMinMaxLength(items=[1, 2, 3]), id="min_max_length_ok"),
+            pytest.param(
+                WithListMaxLength, WithListMaxLength(items=ListWithOwnIter([0, 0, 0, 0])), id="max_length_own_iter_ok"
+            ),
         ],
     )
     def test_length_pass(self, impl: Serializer, schema_type: type, obj: object) -> None:
@@ -257,6 +261,39 @@ class TestListDump:
             impl.dump(schema_type, obj)
         if impl.supports_proper_validation_errors_on_dump:
             assert exc.value.messages == error_messages
+
+    @pytest.mark.parametrize(
+        "items",
+        [
+            pytest.param(ListWithOwnIter([]), id="empty"),
+            pytest.param(ListWithOwnIter([0]), id="shorter"),
+            pytest.param(ListWithOwnIter([0, 0, 0, 0, 0]), id="longer"),
+        ],
+    )
+    def test_own_iter(self, impl: Serializer, items: list[int]) -> None:
+        result = impl.dump(ListOf[int], ListOf[int](items=items))
+        assert result == b'{"items":[1,2,3]}'
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            pytest.param(lambda items: items.append(4), id="append"),
+            pytest.param(lambda items: items.clear(), id="clear"),
+        ],
+    )
+    def test_changed_by_item_validator(self, impl: Serializer, change: Callable[[list[int]], None]) -> None:
+        items = [1, 2, 3]
+
+        def validate(_: int) -> bool:
+            change(items)
+            return True
+
+        @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+        class DC:
+            items: list[int] = dataclasses.field(metadata=mr.list_meta(validate_item=validate))
+
+        result = impl.dump(DC, DC(items=items))
+        assert result == b'{"items":[1,2,3]}'
 
 
 class TestListLoad:
@@ -595,6 +632,25 @@ class TestRootListDump:
         result = impl.dump(schema_type, obj)
         assert result == expected
 
+    def test_changed_by_item_validator(self, impl: Serializer) -> None:
+        objs = []
+
+        def validate(_: int) -> bool:
+            objs.clear()
+            return True
+
+        @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+        class DC:
+            value: int = dataclasses.field(metadata=mr.meta(validate=validate))
+
+        objs.extend([DC(value=1), DC(value=2)])
+        if not impl.supports_root_non_dataclasses:
+            with pytest.raises(ValueError):
+                impl.dump(list[DC], objs)
+            return
+        result = impl.dump(list[DC], objs)
+        assert result == b'[{"value":1},{"value":2}]'
+
 
 class TestRootListLoad:
     @pytest.mark.parametrize(
@@ -657,6 +713,20 @@ class TestRootListLoad:
         with pytest.raises(marshmallow.ValidationError) as exc:
             impl.load(schema_type, data)
         assert exc.value.messages == error_messages
+
+    def test_changed_by_item_validator(self) -> None:
+        data = [{"value": 1}, {"value": 2}]
+
+        def validate(_: int) -> bool:
+            data.clear()
+            return True
+
+        @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+        class DC:
+            value: int = dataclasses.field(metadata=mr.meta(validate=validate))
+
+        result = mr.nuked.load(list[DC], data)
+        assert result == [DC(value=1), DC(value=2)]
 
 
 class TestListMetaValidation:

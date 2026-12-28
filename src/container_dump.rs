@@ -10,7 +10,7 @@ use crate::fields::{
     any, bool_literal, bool_type, bytes, collection, date, datetime, decimal, dict, float_type,
     int_enum, int_literal, int_type, str_enum, str_literal, str_type, time, union, uuid,
 };
-use crate::utils::{call_validator, new_presized_list};
+use crate::utils::call_validator;
 
 #[allow(clippy::cast_sign_loss, clippy::unused_self)]
 impl FieldContainer {
@@ -259,18 +259,13 @@ impl TypeContainer {
                 let list = value.cast::<PyList>().map_err(|_| {
                     SerializationError::Single(intern!(py, "Expected a list").clone().unbind())
                 })?;
-                let result = new_presized_list(py, list.len());
+                let values: Vec<_> = list.iter().collect();
+                let mut items = Vec::with_capacity(values.len());
                 let mut errors: Option<Bound<'_, PyDict>> = None;
 
-                for (idx, v) in list.iter().enumerate() {
-                    match item.dump_to_py(registry, &v) {
-                        Ok(dumped) => unsafe {
-                            pyo3::ffi::PyList_SET_ITEM(
-                                result.as_ptr(),
-                                idx.cast_signed(),
-                                dumped.into_ptr(),
-                            );
-                        },
+                for (idx, v) in values.iter().enumerate() {
+                    match item.dump_to_py(registry, v) {
+                        Ok(dumped) => items.push(dumped),
                         Err(ref e) => accumulate_error(py, &mut errors, idx, e),
                     }
                 }
@@ -279,7 +274,9 @@ impl TypeContainer {
                     return Err(SerializationError::Dict(errors.unbind()));
                 }
 
-                Ok(result.into_any().unbind())
+                PyList::new(py, items)
+                    .map(|l| l.into_any().unbind())
+                    .map_err(|e| SerializationError::simple(py, &e.to_string()))
             }
             Self::Dict {
                 key: key_container,
