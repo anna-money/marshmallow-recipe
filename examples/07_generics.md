@@ -13,43 +13,27 @@ import marshmallow_recipe as mr
 T = TypeVar("T")
 
 
-@dataclasses.dataclass
-class SimpleContainer(Generic[T]):
-    """Simple generic container (no frozen/slots)."""
-
-    value: T
-
-
-# Without frozen/slots, type can be inferred
-simple_int = SimpleContainer(value=42)
-simple_dumped = mr.dump(simple_int)
-
-simple_loaded = mr.load(SimpleContainer[int], simple_dumped)
-```
-
-## frozen=True or slots=True Requires Explicit Type
-
-**Important:** For dataclasses with `frozen=True` or `slots=True`, you **must** provide the explicit type to `dump()`:
-
-```python
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class StrictContainer(Generic[T]):
-    """Strict generic container."""
+class Container(Generic[T]):
+    """Generic container."""
 
     value: T
 
 
-strict_str = StrictContainer[str](value="hello")
+container = Container[int](value=42)
 
 # MUST pass type to dump
-strict_dumped = mr.dump(StrictContainer[str], strict_str)
+dumped = mr.dump(Container[int], container)
+# {"value": 42}
 
 # MUST pass type to load
-strict_loaded = mr.load(StrictContainer[str], strict_dumped)
+loaded = mr.load(Container[int], dumped)
 
 # Without type - raises ValueError
-# mr.dump(strict_str)  # ❌ Error!
+# mr.dump(container)  # ❌ Error!
 ```
+
+**Important:** `dump()`, `dump_many()` and `mr.nuked.dump()` need the explicit type for every generic dataclass, with or without `frozen=True` and `slots=True`. Non-generic dataclasses don't need it, even if they have generic fields or inherit from a concrete generic type.
 
 ## Nested Generics
 
@@ -204,9 +188,8 @@ error_loaded = mr.load(ApiResponse[User], error_dumped)
 
 ## Key Takeaways
 
-1. **Without frozen/slots**: `mr.dump(instance)` - type inferred
-2. **With frozen/slots**: `mr.dump(Generic[Type], instance)` - type required
-3. **Always provide type on load**: `mr.load(Generic[Type], data)`
-4. **Nested generics** work seamlessly
-5. **Generics can be reused** with different type arguments
-6. **Inheritance from concrete generic** makes child non-generic
+1. **Always provide type on dump of a generic**: `mr.dump(Generic[Type], instance)`
+2. **Always provide type on load**: `mr.load(Generic[Type], data)`
+3. **Nested generics** work seamlessly
+4. **Generics can be reused** with different type arguments
+5. **Inheritance from concrete generic** makes child non-generic: `mr.dump(instance)` works

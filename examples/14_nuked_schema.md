@@ -30,6 +30,35 @@ data = schema.dump(user)
 print(schema.fields)
 ```
 
+## Dump Without Passing the Type
+
+Like `mr.dump(user)`, `mr.nuked.dump(user)` takes the type from an instance of a non-generic dataclass and accepts the same parameters:
+
+```python
+data = mr.nuked.dump(user)
+# {"id": 1, "name": "Alice", "email": "alice@example.com"}
+
+data = mr.nuked.dump(user, naming_case=mr.CAMEL_CASE, none_value_handling=mr.NoneValueHandling.INCLUDE)
+```
+
+Generic dataclasses, root-level collections, unions and type aliases need the type:
+
+```python
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Page[T]:
+    items: list[T]
+
+
+page = Page[User](items=[user])
+
+mr.nuked.dump(Page[User], page)
+mr.nuked.dump(list[User], [user])
+
+# Without type - raises ValueError
+# mr.nuked.dump(page)  # ❌ Error!
+# mr.nuked.dump([user])  # ❌ Error!
+```
+
 ## Loading Many Items
 
 ```python

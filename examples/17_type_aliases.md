@@ -58,6 +58,22 @@ mr.load_many(Message, [{"text": "hi", "role": "user"}, {"text": "hello", "role":
 # [UserMessage(text='hi', role='user'), AssistantMessage(text='hello', role='assistant')]
 ```
 
+The members of a union are tried in order, on dump and on load, and the first one that fits wins. Put a subclass before its base class: an instance of a subclass fits the base class too and is dumped with the fields of the base class only.
+
+```python
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ImageMessage(UserMessage):
+    url: str
+
+image = ImageMessage(text="hi", url="https://example.com/image.png")
+
+mr.dump(ImageMessage | UserMessage, image)
+# {"text": "hi", "role": "user", "url": "https://example.com/image.png"}
+
+mr.dump(UserMessage | ImageMessage, image)
+# {"text": "hi", "role": "user"}
+```
+
 ## Nuked
 
 ```python

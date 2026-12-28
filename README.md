@@ -166,7 +166,7 @@ assert loaded.annual_turnover is None
 
 ### Generics
 
-Everything works automatically, except for one case. Dump operation of a generic dataclass with `frozen=True` or/and `slots=True` requires an explicitly specified subscripted generic type as first `cls` argument of `dump` and `dump_many` methods.
+Everything works automatically, except for one case. Dump operation of a generic dataclass requires an explicitly specified subscripted generic type as first `cls` argument of `dump` and `dump_many` methods. Without it a generic dataclass raises `ValueError`.
 
 ```python
 import dataclasses
@@ -181,24 +181,18 @@ T = TypeVar("T")
 class RegularGeneric(Generic[T]):
     value: T
 
-mr.dump(RegularGeneric[int](value=123))  # it works without explicit cls specification
-
-
-@dataclasses.dataclass(slots=True)
-class SlotsGeneric(Generic[T]):
-    value: T
-
-mr.dump(SlotsGeneric[int], SlotsGeneric[int](value=123))  # cls required for slots=True generic
-
-@dataclasses.dataclass(frozen=True)
-class FrozenGeneric(Generic[T]):
-    value: T
-
-mr.dump(FrozenGeneric[int], FrozenGeneric[int](value=123))  # cls required for frozen=True generic
+mr.dump(RegularGeneric[int], RegularGeneric[int](value=123))  # cls required for generic
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
-class SlotsFrozenNonGeneric(FrozenGeneric[int]):
+class SlotsFrozenGeneric(Generic[T]):
+    value: T
+
+mr.dump(SlotsFrozenGeneric[int], SlotsFrozenGeneric[int](value=123))  # cls required for generic
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
+class SlotsFrozenNonGeneric(SlotsFrozenGeneric[int]):
     pass
 
 mr.dump(SlotsFrozenNonGeneric(value=123))  # cls not required for non-generic

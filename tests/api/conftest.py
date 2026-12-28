@@ -100,6 +100,10 @@ class Serializer(abc.ABC):
     def supports_proper_validation_errors_on_dump(self) -> bool:
         return True
 
+    @property
+    def supports_dump_without_cls(self) -> bool:
+        return False
+
     @abc.abstractmethod
     def dump_raw[T](self, cls: type[T], obj: T) -> Any:
         """Dump without JSON encoding, so keys ``json.dumps`` would coerce stay observable."""
@@ -109,6 +113,16 @@ class Serializer(abc.ABC):
         self,
         cls: type[T],
         obj: T,
+        naming_case: mr.NamingCase | None = None,
+        none_value_handling: mr.NoneValueHandling | None = None,
+        decimal_places: int | None = mr.MISSING,
+        encoding: str = "utf-8",
+    ) -> bytes:
+        raise NotImplementedError
+
+    def dump_without_cls(
+        self,
+        obj: Any,
         naming_case: mr.NamingCase | None = None,
         none_value_handling: mr.NoneValueHandling | None = None,
         decimal_places: int | None = mr.MISSING,
@@ -160,6 +174,10 @@ class MarshmallowSerializer(Serializer):
     def supports_proper_validation_errors_on_dump(self) -> bool:
         return False
 
+    @property
+    def supports_dump_without_cls(self) -> bool:
+        return True
+
     def dump_raw[T](self, cls: type[T], obj: T) -> Any:
         return mr.dump(cls, obj)
 
@@ -174,6 +192,20 @@ class MarshmallowSerializer(Serializer):
     ) -> bytes:
         result = mr.dump(
             cls, obj, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
+        )
+        _assert_json_object(result)
+        return json.dumps(result, separators=(",", ":")).encode(encoding)
+
+    def dump_without_cls(
+        self,
+        obj: Any,
+        naming_case: mr.NamingCase | None = None,
+        none_value_handling: mr.NoneValueHandling | None = None,
+        decimal_places: int | None = mr.MISSING,
+        encoding: str = "utf-8",
+    ) -> bytes:
+        result = mr.dump(
+            obj, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
         )
         _assert_json_object(result)
         return json.dumps(result, separators=(",", ":")).encode(encoding)
@@ -223,6 +255,10 @@ class NukedSerializer(Serializer):
     def supports_root_non_dataclasses(self) -> bool:
         return True
 
+    @property
+    def supports_dump_without_cls(self) -> bool:
+        return True
+
     def dump_raw[T](self, cls: type[T], obj: T) -> Any:
         return mr.nuked.dump(cls, obj)
 
@@ -237,6 +273,20 @@ class NukedSerializer(Serializer):
     ) -> bytes:
         result = mr.nuked.dump(
             cls, obj, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
+        )
+        _assert_json_object(result)
+        return json.dumps(result, separators=(",", ":")).encode(encoding)
+
+    def dump_without_cls(
+        self,
+        obj: Any,
+        naming_case: mr.NamingCase | None = None,
+        none_value_handling: mr.NoneValueHandling | None = None,
+        decimal_places: int | None = mr.MISSING,
+        encoding: str = "utf-8",
+    ) -> bytes:
+        result = mr.nuked.dump(
+            obj, naming_case=naming_case, none_value_handling=none_value_handling, decimal_places=decimal_places
         )
         _assert_json_object(result)
         return json.dumps(result, separators=(",", ":")).encode(encoding)
@@ -563,6 +613,26 @@ class GenericValue[T]:
 class GenericPair[T1, T2]:
     first: T1
     second: T2
+
+
+@dataclasses.dataclass(kw_only=True)
+class RegularGeneric[TValue]:
+    value: TValue
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class SlotsGeneric[TValue]:
+    value: TValue
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class FrozenGeneric[TValue]:
+    value: TValue
+
+
+@dataclasses.dataclass(kw_only=True)
+class ConcreteChildOfGeneric(RegularGeneric[int]):
+    extra: str
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

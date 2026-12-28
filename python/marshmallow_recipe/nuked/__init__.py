@@ -4,7 +4,8 @@ Drop-in replacement for mr.dump/mr.load/mr.schema.
 Indicative improvement: ~20x for dump, ~10x for load.
 
 Core API:
-    mr.nuked.dump(cls, obj)         Serialize dataclass to dict.
+    mr.nuked.dump(obj)              Serialize non-generic dataclass to dict.
+    mr.nuked.dump(cls, obj)         Serialize any supported type, including generics.
     mr.nuked.load(cls, data)        Deserialize dict to dataclass.
     mr.nuked.schema(cls)            Get cached Schema with Rust-backed load/dump.
 
@@ -23,13 +24,13 @@ import importlib.metadata
 import types
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from typing import Annotated, Any, ClassVar, Literal, NewType, TypeAliasType, Union, get_args, get_origin
+from typing import Annotated, Any, ClassVar, Literal, NewType, TypeAliasType, Union, get_args, get_origin, overload
 
 import marshmallow
 
 from .. import NamingCase, _nuked as nuked  # ty: ignore[missing-module-member]
 from ..bake import bake_schema
-from ..generics import get_fields_type_map, subscript_with_any, validate_dict_key_type
+from ..generics import get_dataclass_type, get_fields_type_map, subscript_with_any, validate_dict_key_type
 from ..hooks import get_pre_loads
 from ..missing import MISSING
 from ..options import NoneValueHandling, try_get_options_for
@@ -1055,9 +1056,34 @@ def _get_container(
     return container
 
 
+_NOT_PASSED: Any = object()
+
+
+@overload
 def dump[T](
     cls: type[T],
     data: T,
+    *,
+    naming_case: NamingCase | None = None,
+    none_value_handling: NoneValueHandling | None = None,
+    decimal_places: int | None = MISSING,
+) -> Any: ...
+
+
+@overload
+def dump(
+    data: Any,
+    /,
+    *,
+    naming_case: NamingCase | None = None,
+    none_value_handling: NoneValueHandling | None = None,
+    decimal_places: int | None = MISSING,
+) -> dict[str, Any]: ...
+
+
+def dump(
+    cls: Any,
+    data: Any = _NOT_PASSED,
     *,
     naming_case: NamingCase | None = None,
     none_value_handling: NoneValueHandling | None = None,
@@ -1069,14 +1095,22 @@ def dump[T](
 
     Args:
         cls: Dataclass type or root collection type (e.g. ``list[User]``, ``dict[str, User]``).
+            Optional for instances of non-generic dataclasses.
         data: Instance to serialize.
         naming_case: Convert field names. Use ``mr.CAMEL_CASE``,
             ``mr.CAPITAL_CAMEL_CASE``, or ``mr.UPPER_SNAKE_CASE``.
         none_value_handling: Controls None field output.
             ``mr.NoneValueHandling.INCLUDE`` keeps None fields, default excludes them.
         decimal_places: Validate maximum decimal places for all Decimal fields.
+
+    Raises:
+        ValueError: If ``cls`` is omitted and ``data`` is not an instance of a non-generic dataclass.
     """
     validate_decimal_places(decimal_places)
+
+    if data is _NOT_PASSED:
+        data = cls
+        cls = get_dataclass_type(data)
 
     container = _get_container(cls, naming_case, none_value_handling, decimal_places)
     return container.dump(data)
