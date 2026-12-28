@@ -1,13 +1,9 @@
 ## unreleased
 
-* [Fix a crash in `mr.nuked` when a list changes while it is dumped or loaded, or yields a different number of items than its `len`](https://github.com/anna-money/marshmallow-recipe/pull/340)
-
-
-## v0.0.112 (2026-12-27)
-
 * **Breaking:** [Reject `None` in `mr.nuked.dump` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/339)
   * `None` where the type is not optional is a validation error; before, `mr.nuked.dump` left the field out or dumped `null`.
   * An invalid `Child` in `Child | Base` is a validation error; before, it was dumped as `Base`.
+* [Fix a crash in `mr.nuked` when a list changes while it is dumped or loaded, or yields a different number of items than its `len`](https://github.com/anna-money/marshmallow-recipe/pull/340)
 
 
 ## v0.0.111 (2026-11-26)
