@@ -1,4 +1,4 @@
-## v0.0.112 (2026-11-09)
+## unreleased
 
 * [Pass the values of `dict[K, Any]` through unchecked in `mr.nuked.dump` the same way as in `mr`](https://github.com/anna-money/marshmallow-recipe/pull/334), part of [#332](https://github.com/anna-money/marshmallow-recipe/issues/332)
   * A non-JSON value inside `dict[str, Any]`, `Mapping[str, Any]`, `dict[Any, Any]` or an unsubscripted `dict` or `Mapping` is dumped as it is, leaving encoding to the caller's JSON encoder: `Free(data={"id": UUID(...), "amount": Decimal("1.5")})` dumps as `{"data": {"id": UUID(...), "amount": Decimal("1.5")}}`; before, `mr.nuked.dump` raised `{'data': {'id': {'value': ['Not a valid JSON-serializable value.']}, ...}}`.
