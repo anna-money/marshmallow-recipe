@@ -36,6 +36,21 @@ class GrandchildWithStr(Child):
 
 
 @dataclasses.dataclass(kw_only=True)
+class ChildOfGrandchildWithStr(GrandchildWithStr):
+    pass
+
+
+@dataclasses.dataclass(kw_only=True)
+class GrandchildWithOptional(Child):
+    x: int | None  # ty: ignore[incompatible-attribute-override]
+
+
+@dataclasses.dataclass(kw_only=True)
+class ChildOfTwoGrandchildren(Grandchild, GrandchildWithOptional):
+    pass
+
+
+@dataclasses.dataclass(kw_only=True)
 class GenericBase[T]:
     value: T
 
@@ -131,6 +146,12 @@ class TestUnionSubclassDump:
                 id="child_with_other_field_type",
             ),
             pytest.param(
+                Child | GrandchildWithStr,
+                ChildOfGrandchildWithStr(name="a", x="b"),
+                b'{"value":{"name":"a","x":"b"}}',
+                id="unlisted_child_of_later_member",
+            ),
+            pytest.param(
                 GenericBase[int] | GenericBase[str],
                 GenericBase(value="a"),
                 b'{"value":{"value":"a"}}',
@@ -198,6 +219,8 @@ class TestNukedUnionSubclassDump:
             pytest.param(Child | Base, lambda x: x, id="union"),
             pytest.param(OptionalChild | Base, lambda x: x, id="optional_alias"),
             pytest.param(list[Child] | list[Base], lambda x: [x], id="lists"),
+            pytest.param(tuple[Child, ...] | tuple[Base, ...], lambda x: (x,), id="tuples"),
+            pytest.param(dict[str, Child] | dict[str, Base], lambda x: {"a": x}, id="dicts"),
         ],
     )
     def test_broken_child_is_not_dumped_as_base_at_root(self, cls: Any, wrap: Any, value: Any) -> None:
@@ -209,6 +232,12 @@ class TestNukedUnionSubclassDump:
     def test_broken_generic_child_is_not_dumped_as_base(self, value: Any) -> None:
         with pytest.raises(marshmallow.ValidationError) as exc:
             mr.nuked.dump(ValueOf[GenericChild[int] | Base], ValueOf[Any](value=GenericChild(name="a", value=value)))
+        assert exc.value.messages == {"value": [UNION_ERROR]}
+
+    def test_broken_child_is_not_dumped_as_sibling_of_last_rejecting_class(self) -> None:
+        value = build_untyped(ChildOfTwoGrandchildren, name="a", x=None, z=1)
+        with pytest.raises(marshmallow.ValidationError) as exc:
+            mr.nuked.dump(ValueOf[Child | Grandchild | GrandchildWithOptional], ValueOf[Any](value=value))
         assert exc.value.messages == {"value": [UNION_ERROR]}
 
     def test_broken_child_does_not_affect_other_items(self) -> None:
