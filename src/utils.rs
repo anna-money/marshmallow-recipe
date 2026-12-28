@@ -4,9 +4,25 @@ use arrayvec::ArrayString;
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyBool, PyString, PyType};
+use pyo3::types::{PyBool, PyList, PyString, PyType};
 
 use crate::error::SerializationError;
+
+pub fn new_presized_list(py: Python<'_>, size: usize) -> Bound<'_, PyList> {
+    unsafe {
+        Bound::from_owned_ptr(py, pyo3::ffi::PyList_New(size.cast_signed())).cast_into_unchecked()
+    }
+}
+
+/// Cuts off the slots of a list from `new_presized_list` that were left empty.
+#[inline]
+pub fn truncate(list: &Bound<'_, PyList>, len: usize) -> PyResult<()> {
+    if len < list.len() {
+        list.del_slice(len, list.len())
+    } else {
+        Ok(())
+    }
+}
 
 pub fn display_to_py<const N: usize, T: Display>(py: Python<'_>, value: &T) -> Py<PyAny> {
     let mut buf = ArrayString::<N>::new();

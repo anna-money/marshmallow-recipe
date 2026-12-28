@@ -10,7 +10,7 @@ use crate::fields::{
     any, bool_literal, bool_type, bytes, collection, date, datetime, decimal, dict, float_type,
     int_enum, int_literal, int_type, str_enum, str_literal, str_type, time, union, uuid,
 };
-use crate::utils::call_validator;
+use crate::utils::{call_validator, new_presized_list, truncate};
 
 #[allow(clippy::cast_sign_loss, clippy::unused_self)]
 impl FieldContainer {
@@ -259,23 +259,36 @@ impl TypeContainer {
                 let list = value.cast::<PyList>().map_err(|_| {
                     SerializationError::Single(intern!(py, "Expected a list").clone().unbind())
                 })?;
-                let mut items = Vec::with_capacity(list.len());
+                let size = list.len();
+                let result = new_presized_list(py, size);
                 let mut errors: Option<Bound<'_, PyDict>> = None;
+                let mut idx = 0usize;
 
-                for (idx, v) in list.iter().enumerate() {
+                for v in list.iter() {
                     match item.dump_to_py(registry, &v) {
-                        Ok(dumped) => items.push(dumped),
+                        Ok(dumped) if idx < size => unsafe {
+                            pyo3::ffi::PyList_SET_ITEM(
+                                result.as_ptr(),
+                                idx.cast_signed(),
+                                dumped.into_ptr(),
+                            );
+                        },
+                        Ok(dumped) => result
+                            .append(dumped)
+                            .map_err(|e| SerializationError::simple(py, &e.to_string()))?,
                         Err(ref e) => accumulate_error(py, &mut errors, idx, e),
                     }
+                    idx += 1;
                 }
 
                 if let Some(errors) = errors {
                     return Err(SerializationError::Dict(errors.unbind()));
                 }
 
-                PyList::new(py, items)
-                    .map(|l| l.into_any().unbind())
-                    .map_err(|e| SerializationError::simple(py, &e.to_string()))
+                truncate(&result, idx)
+                    .map_err(|e| SerializationError::simple(py, &e.to_string()))?;
+
+                Ok(result.into_any().unbind())
             }
             Self::Dict {
                 key: key_container,

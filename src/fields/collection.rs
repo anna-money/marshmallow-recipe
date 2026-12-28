@@ -4,7 +4,7 @@ use pyo3::types::{PyDict, PyFrozenSet, PyList, PySet, PyString, PyTuple};
 use crate::container::{DataclassRegistry, FieldContainer};
 use crate::error::{SerializationError, accumulate_error, pyerrors_to_serialization_error};
 use crate::fields::length::{LengthBound, validate_length};
-use crate::utils::call_validator;
+use crate::utils::{call_validator, new_presized_list, truncate};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CollectionKind {
@@ -117,7 +117,7 @@ pub fn dump_to_py(
 
     validate_length(py, size, min_length, max_length)?;
 
-    let mut items = Vec::with_capacity(size);
+    let result = new_presized_list(py, size);
     let mut errors: Option<Bound<'_, PyDict>> = None;
 
     let iter = value
@@ -138,7 +138,12 @@ pub fn dump_to_py(
         }
 
         match item.dump_to_py(registry, &item_value) {
-            Ok(dumped) => items.push(dumped),
+            Ok(dumped) if idx < size => unsafe {
+                pyo3::ffi::PyList_SET_ITEM(result.as_ptr(), idx.cast_signed(), dumped.into_ptr());
+            },
+            Ok(dumped) => result
+                .append(dumped)
+                .map_err(|e| SerializationError::simple(py, &e.to_string()))?,
             Err(ref e) => accumulate_error(py, &mut errors, idx, e),
         }
         idx += 1;
@@ -148,7 +153,7 @@ pub fn dump_to_py(
         return Err(SerializationError::Dict(errors.unbind()));
     }
 
-    PyList::new(py, items)
-        .map(|l| l.into_any().unbind())
-        .map_err(|e| SerializationError::simple(py, &e.to_string()))
+    truncate(&result, idx).map_err(|e| SerializationError::simple(py, &e.to_string()))?;
+
+    Ok(result.into_any().unbind())
 }
