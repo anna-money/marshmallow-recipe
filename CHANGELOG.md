@@ -1,4 +1,4 @@
-## v0.0.99 (2026-06-08)
+## unreleased
 
 * [Add bytes-level JSON parser and `dump_to_bytes` to `nuked`](https://github.com/anna-money/marshmallow-recipe/pull/307)
 
