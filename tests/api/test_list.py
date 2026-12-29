@@ -260,16 +260,40 @@ class TestListDump:
             assert exc.value.messages == error_messages
 
     @pytest.mark.parametrize(
-        "items",
+        ("items", "error_messages"),
         [
-            pytest.param(ListWithOwnIter([]), id="empty"),
-            pytest.param(ListWithOwnIter([0]), id="shorter"),
-            pytest.param(ListWithOwnIter([0, 0, 0, 0, 0]), id="longer"),
+            pytest.param(
+                ["x", 1, "y"],
+                {"items": {0: ["Not a valid integer."], 2: ["Not a valid integer."]}},
+                id="around_valid_item",
+            ),
+            pytest.param(
+                ListWithOwnIter([0], yielded=[1, "x"]),  # ty: ignore[invalid-argument-type]
+                {"items": {1: ["Not a valid integer."]}},
+                id="beyond_len",
+            ),
         ],
     )
-    def test_own_iter(self, impl: Serializer, items: list[int]) -> None:
+    def test_invalid_items(
+        self, impl: Serializer, items: list[int], error_messages: dict[str, dict[int, list[str]]]
+    ) -> None:
+        with pytest.raises(marshmallow.ValidationError) as exc:
+            impl.dump(ListOf[int], ListOf[int](items=items))
+        if impl.supports_proper_validation_errors_on_dump:
+            assert exc.value.messages == error_messages
+
+    @pytest.mark.parametrize(
+        ("items", "expected"),
+        [
+            pytest.param(ListWithOwnIter([], yielded=[1, 2, 3]), b'{"items":[1,2,3]}', id="more_than_empty"),
+            pytest.param(ListWithOwnIter([0], yielded=[1, 2, 3]), b'{"items":[1,2,3]}', id="more"),
+            pytest.param(ListWithOwnIter([0, 0, 0, 0, 0], yielded=[1, 2, 3]), b'{"items":[1,2,3]}', id="fewer"),
+            pytest.param(ListWithOwnIter([0, 0], yielded=[]), b'{"items":[]}', id="nothing"),
+        ],
+    )
+    def test_own_iter(self, impl: Serializer, items: list[int], expected: bytes) -> None:
         result = impl.dump(ListOf[int], ListOf[int](items=items))
-        assert result == b'{"items":[1,2,3]}'
+        assert result == expected
 
     @pytest.mark.parametrize(
         ("change", "expected"),
@@ -630,6 +654,16 @@ class TestRootListDump:
         result = impl.dump(schema_type, obj)
         assert result == expected
 
+    def test_invalid_items(self, impl: Serializer) -> None:
+        items = ["x", 1, "y"]
+        if not impl.supports_root_non_dataclasses:
+            with pytest.raises(ValueError):
+                impl.dump(list[int], items)
+            return
+        with pytest.raises(marshmallow.ValidationError) as exc:
+            impl.dump(list[int], items)
+        assert exc.value.messages == {0: ["Not a valid integer."], 2: ["Not a valid integer."]}
+
     def test_changed_by_item_validator(self) -> None:
         objs = []
 
@@ -695,6 +729,12 @@ class TestRootListLoad:
         [
             pytest.param(list[int], b"[null]", {0: ["Field may not be null."]}, id="null_item"),
             pytest.param(list[list[int]], b"[[null]]", {0: {0: ["Field may not be null."]}}, id="null_nested_item"),
+            pytest.param(
+                list[int],
+                b"[null,1,null]",
+                {0: ["Field may not be null."], 2: ["Field may not be null."]},
+                id="null_around_valid_item",
+            ),
         ],
     )
     def test_null_item_rejected(

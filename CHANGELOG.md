@@ -1,6 +1,6 @@
 ## unreleased
 
-* [Fix a crash in `mr.nuked.dump` when a list changes during the dump or yields a different number of items than its `len`](https://github.com/anna-money/marshmallow-recipe/pull/340)
+* [Fix a crash in `mr.nuked` when a list changes while it is dumped or loaded, or yields a different number of items than its `len`](https://github.com/anna-money/marshmallow-recipe/pull/340)
 
 
 ## v0.0.111 (2026-11-26)

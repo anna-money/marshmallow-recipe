@@ -1009,12 +1009,16 @@ class CollectionHolder[T]:
 
 
 class ListWithOwnIter(list[int]):
-    """Yields ``1, 2, 3`` whatever it holds, so its length and its items disagree."""
+    """Yields ``yielded`` whatever it holds, so its length and its items may disagree."""
 
-    __slots__ = ()
+    __slots__ = ("__yielded",)
+
+    def __init__(self, held: list[int], *, yielded: list[int]) -> None:
+        super().__init__(held)
+        self.__yielded = yielded
 
     def __iter__(self) -> Iterator[int]:
-        return iter((1, 2, 3))
+        return iter(self.__yielded)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
