@@ -10,7 +10,7 @@ use crate::fields::{
     any, bool_literal, bool_type, bytes, collection, date, datetime, decimal, dict, float_type,
     int_enum, int_literal, int_type, str_enum, str_literal, str_type, time, union, uuid,
 };
-use crate::utils::{call_validator, new_presized_list};
+use crate::utils::{call_validator, new_presized_list, set_or_append, truncate};
 
 #[allow(clippy::cast_sign_loss, clippy::unused_self)]
 impl FieldContainer {
@@ -261,23 +261,21 @@ impl TypeContainer {
                 })?;
                 let result = new_presized_list(py, list.len());
                 let mut errors: Option<Bound<'_, PyDict>> = None;
+                let mut idx = 0usize;
 
-                for (idx, v) in list.iter().enumerate() {
+                for v in list.iter() {
                     match item.dump_to_py(registry, &v) {
-                        Ok(dumped) => unsafe {
-                            pyo3::ffi::PyList_SET_ITEM(
-                                result.as_ptr(),
-                                idx.cast_signed(),
-                                dumped.into_ptr(),
-                            );
-                        },
+                        Ok(dumped) => set_or_append(&result, idx, dumped)?,
                         Err(ref e) => accumulate_error(py, &mut errors, idx, e),
                     }
+                    idx += 1;
                 }
 
                 if let Some(errors) = errors {
                     return Err(SerializationError::Dict(errors.unbind()));
                 }
+
+                truncate(&result, idx)?;
 
                 Ok(result.into_any().unbind())
             }

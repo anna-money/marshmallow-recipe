@@ -17,7 +17,7 @@ use crate::fields::{
 use crate::slots::set_slot_value_direct;
 use crate::utils::{
     call_validator, extract_error_args, get_mapping_abc, get_missing_sentinel, get_object_cls,
-    new_presized_list,
+    new_presized_list, set_or_append, truncate,
 };
 
 const NESTED_ERROR: &str = "Invalid input type.";
@@ -710,23 +710,21 @@ impl TypeContainer {
                 })?;
                 let result = new_presized_list(py, list.len());
                 let mut errors: Option<Bound<'_, PyDict>> = None;
+                let mut idx = 0usize;
 
-                for (idx, v) in list.iter().enumerate() {
+                for v in list.iter() {
                     match item.load_from_py(py, registry, &v) {
-                        Ok(py_val) => unsafe {
-                            pyo3::ffi::PyList_SET_ITEM(
-                                result.as_ptr(),
-                                idx.cast_signed(),
-                                py_val.into_ptr(),
-                            );
-                        },
+                        Ok(py_val) => set_or_append(&result, idx, py_val)?,
                         Err(ref e) => accumulate_error(py, &mut errors, idx, e),
                     }
+                    idx += 1;
                 }
 
                 if let Some(errors) = errors {
                     return Err(SerializationError::Dict(errors.unbind()));
                 }
+
+                truncate(&result, idx)?;
 
                 Ok(result.into_any().unbind())
             }

@@ -7,7 +7,7 @@ import importlib.metadata
 import json
 import types
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Annotated, Any, Literal, NewType
 
 import marshmallow
@@ -1006,6 +1006,19 @@ class WithAnyDefault:
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class CollectionHolder[T]:
     items: T
+
+
+class ListWithOwnIter(list[int]):
+    """Yields ``yielded`` whatever it holds, so its length and its items may disagree."""
+
+    __slots__ = ("__yielded",)
+
+    def __init__(self, held: list[int], *, yielded: list[int]) -> None:
+        super().__init__(held)
+        self.__yielded = yielded
+
+    def __iter__(self) -> Iterator[int]:
+        return iter(self.__yielded)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

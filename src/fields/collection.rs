@@ -4,7 +4,7 @@ use pyo3::types::{PyDict, PyFrozenSet, PyList, PySet, PyString, PyTuple};
 use crate::container::{DataclassRegistry, FieldContainer};
 use crate::error::{SerializationError, accumulate_error, pyerrors_to_serialization_error};
 use crate::fields::length::{LengthBound, validate_length};
-use crate::utils::{call_validator, new_presized_list};
+use crate::utils::{call_validator, new_presized_list, set_or_append, truncate};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CollectionKind {
@@ -138,9 +138,7 @@ pub fn dump_to_py(
         }
 
         match item.dump_to_py(registry, &item_value) {
-            Ok(dumped) => unsafe {
-                pyo3::ffi::PyList_SET_ITEM(result.as_ptr(), idx.cast_signed(), dumped.into_ptr());
-            },
+            Ok(dumped) => set_or_append(&result, idx, dumped)?,
             Err(ref e) => accumulate_error(py, &mut errors, idx, e),
         }
         idx += 1;
@@ -149,6 +147,8 @@ pub fn dump_to_py(
     if let Some(errors) = errors {
         return Err(SerializationError::Dict(errors.unbind()));
     }
+
+    truncate(&result, idx)?;
 
     Ok(result.into_any().unbind())
 }

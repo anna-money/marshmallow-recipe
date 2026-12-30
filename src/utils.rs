@@ -14,6 +14,47 @@ pub fn new_presized_list(py: Python<'_>, size: usize) -> Bound<'_, PyList> {
     }
 }
 
+/// Puts an item into its slot, or at the end if the list has no such slot.
+#[inline]
+pub fn set_or_append(
+    list: &Bound<'_, PyList>,
+    idx: usize,
+    item: Py<PyAny>,
+) -> Result<(), SerializationError> {
+    if idx < list.len() {
+        unsafe {
+            pyo3::ffi::PyList_SET_ITEM(list.as_ptr(), idx.cast_signed(), item.into_ptr());
+        }
+        Ok(())
+    } else {
+        append(list, item)
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn append(list: &Bound<'_, PyList>, item: Py<PyAny>) -> Result<(), SerializationError> {
+    list.append(item)
+        .map_err(|e| SerializationError::simple(list.py(), &e.to_string()))
+}
+
+/// Cuts off the slots of a list from `new_presized_list` that were left empty.
+#[inline]
+pub fn truncate(list: &Bound<'_, PyList>, len: usize) -> Result<(), SerializationError> {
+    if len < list.len() {
+        del_tail(list, len)
+    } else {
+        Ok(())
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn del_tail(list: &Bound<'_, PyList>, len: usize) -> Result<(), SerializationError> {
+    list.del_slice(len, list.len())
+        .map_err(|e| SerializationError::simple(list.py(), &e.to_string()))
+}
+
 pub fn display_to_py<const N: usize, T: Display>(py: Python<'_>, value: &T) -> Py<PyAny> {
     let mut buf = ArrayString::<N>::new();
     write!(&mut buf, "{value}").expect("buffer overflow");
