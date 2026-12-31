@@ -96,6 +96,12 @@ class WithSameValueTwice:
     featured: Base
 
 
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class WithBaseAnd[T]:
+    base: Base
+    value: T
+
+
 type ChildOrInt = Child | int
 type OptionalChild = Child | None
 
@@ -169,6 +175,12 @@ class TestUnionSubclassDump:
                 b'{"value":{"value":"a","extra":"b"}}',
                 id="child_of_generic",
             ),
+            pytest.param(
+                WithBaseAnd[Child] | WithBaseAnd[GrandchildWithStr],
+                WithBaseAnd[Any](base=GrandchildWithStr(name="a", x="b"), value=GrandchildWithStr(name="a", x="b")),
+                b'{"value":{"base":{"name":"a"},"value":{"name":"a","x":"b"}}}',
+                id="equal_values",
+            ),
         ],
     )
     def test_valid(self, impl: Serializer, value_type: Any, value: Any, expected: bytes) -> None:
@@ -217,6 +229,7 @@ class TestNukedUnionSubclassDump:
         ("cls", "wrap"),
         [
             pytest.param(Child | Base, lambda x: x, id="union"),
+            pytest.param(ChildOrInt | Base, lambda x: x, id="alias"),
             pytest.param(OptionalChild | Base, lambda x: x, id="optional_alias"),
             pytest.param(list[Child] | list[Base], lambda x: [x], id="lists"),
             pytest.param(tuple[Child, ...] | tuple[Base, ...], lambda x: (x,), id="tuples"),

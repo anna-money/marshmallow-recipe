@@ -245,6 +245,7 @@ class TestNullDump:
             (list[int], [1, None], {1: [NULL_ERROR]}),
             (set[int], {None}, {0: [NULL_ERROR]}),
             (dict[str, int], {"a": None}, {"a": {"value": [NULL_ERROR]}}),
+            (dict[int, int], {None: 1}, {"None": {"key": [NULL_ERROR]}}),
         ],
         ids=str,
     )
