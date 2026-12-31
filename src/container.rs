@@ -1,5 +1,4 @@
-use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use pyo3::prelude::*;
 use pyo3::types::{PyString, PyType};
@@ -469,11 +468,11 @@ impl DataclassRegistry {
 
 /// Instances that failed to dump, by address, each with the class that rejected it. Holding the instance keeps its
 /// address from being reused.
-pub type Rejections = HashMap<usize, (Py<PyAny>, Py<PyType>)>;
+pub type Rejections = BTreeMap<usize, (Py<PyAny>, Py<PyType>)>;
 
 pub struct DumpContext<'a> {
     pub registry: &'a DataclassRegistry,
-    pub rejected: RefCell<Rejections>,
+    pub rejected: Rejections,
 }
 
 pub struct PrimitiveContainer {

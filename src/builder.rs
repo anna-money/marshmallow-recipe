@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::collections::HashMap;
 
 use pyo3::intern;
@@ -7,7 +6,7 @@ use pyo3::types::{PyList, PyString, PyTuple, PyType};
 
 use crate::container::{
     DataclassContainer, DataclassField, DataclassRegistry, DumpContext, FieldCommon,
-    FieldContainer, LoadStrategy, PrimitiveContainer, TypeContainer,
+    FieldContainer, LoadStrategy, PrimitiveContainer, Rejections, TypeContainer,
 };
 use crate::fields::collection::CollectionKind;
 use crate::fields::datetime::parse_datetime_format;
@@ -32,9 +31,9 @@ impl Container {
     fn dump(&self, py: Python<'_>, obj: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         self.inner
             .dump_to_py(
-                &DumpContext {
+                &mut DumpContext {
                     registry: &self.registry,
-                    rejected: RefCell::default(),
+                    rejected: Rejections::default(),
                 },
                 obj,
             )

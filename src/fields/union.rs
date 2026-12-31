@@ -21,7 +21,7 @@ pub fn load_from_py(
 }
 
 pub fn dump_to_py(
-    ctx: &DumpContext<'_>,
+    ctx: &mut DumpContext<'_>,
     value: &Bound<'_, PyAny>,
     variants: &[FieldContainer],
 ) -> Result<Py<PyAny>, SerializationError> {

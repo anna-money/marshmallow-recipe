@@ -17,14 +17,14 @@ use crate::utils::{call_validator, new_presized_list, set_or_append, truncate};
 impl FieldContainer {
     pub fn dump_to_py(
         &self,
-        ctx: &DumpContext<'_>,
+        ctx: &mut DumpContext<'_>,
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();
         let common = self.common();
 
         if value.is_none() {
-            if common.optional || matches!(self, Self::Any { .. }) {
+            if common.optional {
                 return Ok(py.None());
             }
             return Err(null_error(py, common));
@@ -172,7 +172,7 @@ impl DataclassContainer {
     /// it: any other variant of a union would silently lose fields.
     pub fn dump_to_py(
         &self,
-        ctx: &DumpContext<'_>,
+        ctx: &mut DumpContext<'_>,
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();
@@ -180,13 +180,9 @@ impl DataclassContainer {
         let address = value.as_ptr() as usize;
 
         if !value.is_instance(cls).unwrap_or(false)
-            || ctx
-                .rejected
-                .borrow()
-                .get(&address)
-                .is_some_and(|(_, rejected_by)| {
-                    !cls.is_subclass(rejected_by.bind(py)).unwrap_or(false)
-                })
+            || ctx.rejected.get(&address).is_some_and(|(_, rejected_by)| {
+                !cls.is_subclass(rejected_by.bind(py)).unwrap_or(false)
+            })
         {
             return Err(SerializationError::Single(
                 intern!(
@@ -199,18 +195,18 @@ impl DataclassContainer {
         }
 
         let result = self.dump_fields(ctx, value);
-        let mut rejected = ctx.rejected.borrow_mut();
         if result.is_err() {
-            rejected.insert(address, (value.clone().unbind(), self.cls.clone_ref(py)));
+            ctx.rejected
+                .insert(address, (value.clone().unbind(), self.cls.clone_ref(py)));
         } else {
-            rejected.remove(&address);
+            ctx.rejected.remove(&address);
         }
         result
     }
 
     fn dump_fields(
         &self,
-        ctx: &DumpContext<'_>,
+        ctx: &mut DumpContext<'_>,
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();
@@ -244,7 +240,6 @@ impl DataclassContainer {
                 if common.default_value.is_none()
                     && common.default_factory.is_none()
                     && !common.optional
-                    && !matches!(dc_field.field, FieldContainer::Any { .. })
                 {
                     push_required_error(
                         py,
@@ -282,7 +277,7 @@ impl DataclassContainer {
 impl TypeContainer {
     pub fn dump_to_py(
         &self,
-        ctx: &DumpContext<'_>,
+        ctx: &mut DumpContext<'_>,
         value: &Bound<'_, PyAny>,
     ) -> Result<Py<PyAny>, SerializationError> {
         let py = value.py();

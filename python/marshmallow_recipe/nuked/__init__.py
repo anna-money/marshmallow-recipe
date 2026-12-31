@@ -784,7 +784,7 @@ class _BuildContext:
         kwargs: dict[str, Any],
     ) -> Any:
         if field_type is Any:
-            return self.__builder.any_field(name, optional, **kwargs)
+            return self.__builder.any_field(name, True, **kwargs)
         if field_type is str:
             if field_metadata.strip_whitespaces:
                 kwargs["strip_whitespaces"] = True
