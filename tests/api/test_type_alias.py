@@ -61,7 +61,6 @@ class TestTypeAliasDump:
 
     def test_discriminated_union_user(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
         obj = UserMsg(text="hi")
         result = json.loads(impl.dump(Msg, obj))  # ty: ignore[invalid-argument-type]
@@ -69,7 +68,6 @@ class TestTypeAliasDump:
 
     def test_discriminated_union_assistant(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
         obj = AssistantMsg(text="hello")
         result = json.loads(impl.dump(Msg, obj))  # ty: ignore[invalid-argument-type]
@@ -77,9 +75,8 @@ class TestTypeAliasDump:
 
     def test_discriminated_union_dump_many(self, impl: Serializer) -> None:
         if not impl.supports_many:
-            pytest.skip("does not support many")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+            pytest.skip("does not support many")
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
         messages = [UserMsg(text="hi"), AssistantMsg(text="hello")]
         result = json.loads(impl.dump_many(Msg, messages))  # ty: ignore[invalid-argument-type]
@@ -138,7 +135,6 @@ class TestTypeAliasLoad:
 
     def test_discriminated_union_user(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
         data = b'{"text":"hi","role":"user"}'
         result = impl.load(Msg, data)  # ty: ignore[invalid-argument-type]
@@ -146,7 +142,6 @@ class TestTypeAliasLoad:
 
     def test_discriminated_union_assistant(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
         data = b'{"text":"hello","role":"assistant"}'
         result = impl.load(Msg, data)  # ty: ignore[invalid-argument-type]
@@ -154,7 +149,6 @@ class TestTypeAliasLoad:
 
     def test_discriminated_union_invalid_role(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
         data = b'{"text":"hi","role":"unknown"}'
         with pytest.raises(Exception):
@@ -162,9 +156,8 @@ class TestTypeAliasLoad:
 
     def test_discriminated_union_load_many(self, impl: Serializer) -> None:
         if not impl.supports_many:
-            pytest.skip("does not support many")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+            pytest.skip("does not support many")
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
         data = b'[{"text":"hi","role":"user"},{"text":"hello","role":"assistant"}]'
         result = impl.load_many(Msg, data)  # ty: ignore[invalid-argument-type]

@@ -97,7 +97,7 @@ class WithNestedNulls:
 @pytest.fixture
 def skip_if_no_root_non_dataclasses(impl: Serializer) -> None:
     if not impl.supports_root_non_dataclasses:
-        pytest.skip("dataclass required")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+        pytest.skip("dataclass required")
 
 
 class TestNullDump:

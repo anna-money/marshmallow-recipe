@@ -340,7 +340,7 @@ class TestMappingLoad:
         [
             pytest.param(b'{"data":{}}', id="first_fails"),
             pytest.param(
-                b'{"data":{' + b", ".join([f'"{chr(97+i)}": {i}'.encode() for i in range(11)]) + b"}}",
+                b'{"data":{' + b", ".join([f'"{chr(97 + i)}": {i}'.encode() for i in range(11)]) + b"}}",
                 id="second_fails",
             ),
         ],

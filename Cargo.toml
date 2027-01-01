@@ -10,11 +10,11 @@ crate-type = ["cdylib"]
 [dependencies]
 pyo3 = { version = "0.30", features = ["extension-module", "uuid", "chrono"] }
 smallbitvec = "2.6"
-smallvec = "1.15"
-uuid = { version = "1.23" }
+smallvec = "1.16"
+uuid = { version = "1.30" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 arrayvec = "0.7"
-base64 = "0.22"
+base64 = "0.23"
 
 [profile.release]
 lto = "fat"
