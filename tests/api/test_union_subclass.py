@@ -215,8 +215,15 @@ class TestNukedUnionSubclassDump:
             ),
             pytest.param(dict[str, Child | Base], lambda x: {"a": x}, {"a": {"value": [UNION_ERROR]}}, id="dict_value"),
             pytest.param(list[Child] | list[Base], lambda x: [Child(name="b", x=1), x], [UNION_ERROR], id="lists"),
+            pytest.param(
+                list[Child] | list[GrandchildWithStr | Base],
+                lambda x: [GrandchildWithStr(name="b", x="c"), x],
+                [UNION_ERROR],
+                id="lists_with_another_rejected_item",
+            ),
             pytest.param(dict[str, Child] | dict[str, Base], lambda x: {"a": x}, [UNION_ERROR], id="dicts"),
             pytest.param(Page[Child] | Page[Base], lambda x: Page(items=[x]), [UNION_ERROR], id="generics"),
+            pytest.param(list[Child | int] | list[Base | int], lambda x: [x], [UNION_ERROR], id="nested_unions"),
         ],
     )
     def test_broken_child_is_not_dumped_as_base(self, value_type: Any, wrap: Any, errors: Any, value: Any) -> None:
@@ -234,6 +241,7 @@ class TestNukedUnionSubclassDump:
             pytest.param(list[Child] | list[Base], lambda x: [x], id="lists"),
             pytest.param(tuple[Child, ...] | tuple[Base, ...], lambda x: (x,), id="tuples"),
             pytest.param(dict[str, Child] | dict[str, Base], lambda x: {"a": x}, id="dicts"),
+            pytest.param(list[Child | int] | list[Base | int], lambda x: [x], id="nested_unions"),
         ],
     )
     def test_broken_child_is_not_dumped_as_base_at_root(self, cls: Any, wrap: Any, value: Any) -> None:

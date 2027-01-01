@@ -237,9 +237,9 @@ impl DataclassContainer {
 
             if py_value.is(missing_sentinel.as_any()) || (py_value.is_none() && self.ignore_none) {
                 let common = dc_field.field.common();
-                if common.default_value.is_none()
+                if !common.optional
+                    && common.default_value.is_none()
                     && common.default_factory.is_none()
-                    && !common.optional
                 {
                     push_required_error(
                         py,

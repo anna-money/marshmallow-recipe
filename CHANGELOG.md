@@ -4,6 +4,7 @@
   * `None` where the type is not optional is a validation error, unless the field has a default and `None` is left out; before, `mr.nuked.dump` left the field out or dumped `null`.
   * An invalid `Child` in `Child | Base` is a validation error; before, it was dumped as `Base`.
   * `value: int = None` loads as `None` when absent, so a union can pick a member with such a field; before, `mr.nuked.load` required it.
+  * `Annotated[Alias, ...]` with an optional `Alias` loads and dumps `None`; before, `mr.nuked.load` required a value, and `type Alias = int | None` raised `NotImplementedError`.
 * [Fix a crash in `mr.nuked` when a list changes while it is dumped or loaded, or yields a different number of items than its `len`](https://github.com/anna-money/marshmallow-recipe/pull/340)
 
 
