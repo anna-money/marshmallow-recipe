@@ -58,7 +58,14 @@ def email_validate(*, error: str | None = None) -> ValidationFunc:
         # RESTRICT QUOTED STRINGS: Prohibiting double-quotes (") in the local-part
         # (the part before the @) ensures compatibility with most major email systems,
         # as the full RFC-valid quoted format is rarely supported in practice.
-        USER_REGEX = re.compile(r"(^[-!#$%&'*+/=?^`{}|~\w]+(\.[-!#$%&'*+/=?^`{}|~\w]+)*$)", re.IGNORECASE | re.UNICODE)
+        USER_REGEX = re.compile(r"(^[-!#$%&'*+/=?^`{}|~\w]+(\.[-!#$%&'*+/=?^`{}|~\w]+)*\Z)", re.IGNORECASE | re.UNICODE)
+        DOMAIN_REGEX = re.compile(
+            r"(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+"
+            r"(?:[A-Z]{2,6}|[A-Z0-9-]{2,})\Z"
+            r"|^\[(25[0-5]|2[0-4]\d|[0-1]?\d?\d)"
+            r"(\.(25[0-5]|2[0-4]\d|[0-1]?\d?\d)){3}\]\Z",
+            re.IGNORECASE | re.UNICODE,
+        )
 
     return Email(error=error)
 
