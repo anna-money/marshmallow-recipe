@@ -135,6 +135,7 @@ def build_combined_validator(validators):
             except Exception:
                 errors = (errors or []) + ["Invalid value."]
         return errors
+
     return combined
 ```
 

@@ -25,8 +25,8 @@ jobs:
     env:
       UV_EXTRA_ARGS: --with "${{ matrix.combo.marshmallow }}" --with "${{ matrix.combo.webargs }}"
     steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: ${{ env.RUSTUP_INIT }} && echo "$HOME/.cargo/bin" >> $GITHUB_PATH
       - run: echo ${{ matrix.python-version }} > .python-version
       - run: make deps
@@ -59,13 +59,13 @@ jobs:
             manylinux: "auto"
             macosx-deployment-target: "10.12"
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Set version from tag
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           VERSION=${GITHUB_REF#refs/tags/v}
           sed -i.bak "s/^version = .*/version = \"$VERSION\"/" Cargo.toml && rm Cargo.toml.bak
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         if: runner.os == 'macOS'
         with:
           python-version: "3.15"
@@ -77,7 +77,7 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
           args: --release --out dist -i python3.12 -i python3.13 -i python3.14 -i python3.15
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: wheel-${{ matrix.os }}-${{ matrix.target }}
@@ -92,10 +92,10 @@ jobs:
         os: [ubuntu-26.04, ubuntu-26.04-arm, macos-26, macos-26-intel]
         python-version: ["3.12", "3.13", "3.14", "3.15"]
     steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: echo ${{ matrix.python-version }} > .python-version
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: wheel-*
           merge-multiple: true
@@ -106,8 +106,8 @@ jobs:
   sdist:
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: ${{ env.RUSTUP_INIT }} && echo "$HOME/.cargo/bin" >> $GITHUB_PATH
       - name: Set version from tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -115,7 +115,7 @@ jobs:
           VERSION=${GITHUB_REF#refs/tags/v}
           sed -i "s/^version = .*/version = \"$VERSION\"/" Cargo.toml
       - run: make build-sdist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: sdist
@@ -125,13 +125,13 @@ jobs:
     runs-on: ubuntu-26.04
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
-      - uses: astral-sh/setup-uv@v7
-      - uses: actions/download-artifact@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/download-artifact@v8
         with:
           pattern: wheel-*
           path: dist
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sdist
           path: dist

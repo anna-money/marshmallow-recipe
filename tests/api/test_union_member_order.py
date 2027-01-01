@@ -35,7 +35,6 @@ WIDE_FIRST = Wide | Narrow
 class TestRootUnionMemberOrder:
     def test_narrow_first_then_wide_first(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
 
         assert impl.load(NARROW_FIRST, BOTH) == Narrow(a=1)  # ty: ignore[invalid-argument-type]
@@ -43,7 +42,6 @@ class TestRootUnionMemberOrder:
 
     def test_wide_first_then_narrow_first(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
 
         assert impl.load(WIDE_FIRST, BOTH) == Wide(a=1, extra="given")  # ty: ignore[invalid-argument-type]
@@ -51,7 +49,6 @@ class TestRootUnionMemberOrder:
 
     def test_optional_union_keeps_order(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
 
         assert impl.load(Narrow | Wide | None, BOTH) == Narrow(a=1)  # ty: ignore[invalid-argument-type]
@@ -59,7 +56,6 @@ class TestRootUnionMemberOrder:
 
     def test_dump_keeps_order(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
 
         assert json.loads(impl.dump(NARROW_FIRST, Narrow(a=1))) == {"a": 1}  # ty: ignore[invalid-argument-type]
@@ -70,7 +66,6 @@ class TestRootUnionMemberOrder:
 class TestUnionInsideRootCollectionMemberOrder:
     def test_list_of_union(self, impl: Serializer) -> None:
         if not impl.supports_root_non_dataclasses:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root non-dataclasses")
 
         assert impl.load(list[Narrow | Wide], b"[" + BOTH + b"]") == [Narrow(a=1)]
@@ -78,7 +73,6 @@ class TestUnionInsideRootCollectionMemberOrder:
 
     def test_dict_of_union(self, impl: Serializer) -> None:
         if not impl.supports_root_non_dataclasses:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root non-dataclasses")
 
         assert impl.load(dict[str, Narrow | Wide], b'{"k":' + BOTH + b"}") == {"k": Narrow(a=1)}
@@ -98,7 +92,6 @@ type WideFirstDeep = Wide | Narrow | list[Wide | Narrow]
 class TestUnionBehindTypeAlias:
     def test_both_aliases_in_one_process(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
 
         assert impl.load(NarrowFirstAlias, BOTH) == Narrow(a=1)  # ty: ignore[invalid-argument-type]
@@ -106,7 +99,6 @@ class TestUnionBehindTypeAlias:
 
     def test_alias_inside_a_root_collection(self, impl: Serializer) -> None:
         if not impl.supports_root_non_dataclasses:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root non-dataclasses")
 
         assert impl.load(list[NarrowFirstAlias], b"[" + BOTH + b"]") == [Narrow(a=1)]
@@ -114,7 +106,6 @@ class TestUnionBehindTypeAlias:
 
     def test_alias_over_a_union_that_also_contains_a_collection(self, impl: Serializer) -> None:
         if not impl.supports_root_type_alias_union:
-            # ty: ignore[invalid-argument-type, too-many-positional-arguments]
             pytest.skip("does not support root type alias union")
 
         assert impl.load(NarrowFirstDeep, BOTH) == Narrow(a=1)  # ty: ignore[invalid-argument-type]

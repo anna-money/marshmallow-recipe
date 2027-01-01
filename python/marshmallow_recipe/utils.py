@@ -85,5 +85,5 @@ def validate_datetime_format(value: str | None) -> None:
         return
     if "%" not in value:
         raise ValueError(
-            f"Invalid datetime format: {value!r}. " f"Use 'iso', 'timestamp', or a strftime pattern containing '%'"
+            f"Invalid datetime format: {value!r}. Use 'iso', 'timestamp', or a strftime pattern containing '%'"
         )

@@ -6,6 +6,9 @@
   * `value: int = None` loads as `None` when absent, so a union can pick a member with such a field; before, `mr.nuked.load` required it.
   * `Annotated[Alias, ...]` with an optional `Alias` loads and dumps `None`; before, `mr.nuked.load` required a value, and `type Alias = int | None` raised `NotImplementedError`.
 * [Fix a crash in `mr.nuked` when a list changes while it is dumped or loaded, or yields a different number of items than its `len`](https://github.com/anna-money/marshmallow-recipe/pull/340)
+* [Bump dependencies](https://github.com/anna-money/marshmallow-recipe/pull/341)
+  * Building from source needs Rust 1.89 or newer; before, 1.85.
+  * The source distribution is in the pax tar format, which PyPI will require; before, it was in the GNU one.
 
 
 ## v0.0.111 (2026-11-26)
