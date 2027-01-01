@@ -669,6 +669,26 @@ class WithStrTwoValidators:
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class WithCurrencyValidate:
+    value: Annotated[str, mr.str_meta(validate=mr.validators.currency())]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class WithCountryValidate:
+    value: Annotated[str, mr.str_meta(validate=mr.validators.country())]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class WithIbanValidate:
+    value: Annotated[str, mr.str_meta(validate=mr.validators.iban())]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class WithBicValidate:
+    value: Annotated[str, mr.str_meta(validate=mr.validators.bic())]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class WithBoolValidation:
     value: bool = dataclasses.field(metadata=mr.meta(validate=lambda x: x is True))
 

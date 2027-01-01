@@ -9,6 +9,10 @@
 * [Bump dependencies](https://github.com/anna-money/marshmallow-recipe/pull/341)
   * Building from source needs Rust 1.89 or newer; before, 1.85.
   * The source distribution is in the pax tar format, which PyPI will require; before, it was in the GNU one.
+* Add `mr.validators` with `currency()`, `country()`, `iban()`, `bic()`, `email()` and `regexp()`, for `validate=`
+  * `currency()` (ISO 4217) and `country()` (ISO 3166-1 alpha-2) need the new extra `marshmallow-recipe[pycountry]`, and `iban()` and `bic()` need `[schwifty]`. Without the extra they raise `ImportError`.
+  * Only the canonical form is accepted: `"gbp"` and `"GB29 NWBK 6016 1331 9268 19"` are errors. So are withdrawn currencies such as `"HRK"`, on dump too.
+  * `email()` and `regexp()` are the same as `mr.email_validate()` and `mr.regexp_validate()`, which stay.
 
 
 ## v0.0.111 (2026-11-26)
