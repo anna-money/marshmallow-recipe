@@ -2,11 +2,11 @@ use std::collections::HashMap;
 
 use pyo3::intern;
 use pyo3::prelude::*;
-use pyo3::types::{PyList, PyString, PyTuple};
+use pyo3::types::{PyList, PyString, PyTuple, PyType};
 
 use crate::container::{
-    DataclassContainer, DataclassField, DataclassRegistry, FieldCommon, FieldContainer,
-    LoadStrategy, PrimitiveContainer, TypeContainer,
+    DataclassContainer, DataclassField, DataclassRegistry, DumpContext, FieldCommon,
+    FieldContainer, LoadStrategy, PrimitiveContainer, Rejections, TypeContainer,
 };
 use crate::fields::collection::CollectionKind;
 use crate::fields::datetime::parse_datetime_format;
@@ -30,7 +30,13 @@ impl Container {
 
     fn dump(&self, py: Python<'_>, obj: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         self.inner
-            .dump_to_py(&self.registry, obj)
+            .dump_to_py(
+                &mut DumpContext {
+                    registry: &self.registry,
+                    rejected: Rejections::default(),
+                },
+                obj,
+            )
             .map_err(|e| e.to_validation_err(py))
     }
 }
@@ -282,7 +288,7 @@ fn build_field_common(
     kwargs: &Bound<'_, PyAny>,
     invalid_error: Py<PyString>,
 ) -> PyResult<FieldCommon> {
-    let default_value = extract_optional_py(kwargs, "default_value");
+    let default_value = kwargs.get_item("default_value").ok().map(Bound::unbind);
     let default_factory = extract_optional_py(kwargs, "default_factory");
     let required_error = extract_optional_py_string(kwargs, "required_error")?;
     let none_error = extract_optional_py_string(kwargs, "none_error")?;
@@ -1016,7 +1022,7 @@ impl ContainerBuilder {
         &mut self,
         py: Python<'_>,
         handle: DataclassHandle,
-        cls: Py<PyAny>,
+        cls: Py<PyType>,
         fields: Vec<FieldHandle>,
         load_strategy: LoadStrategy,
         ignore_none: bool,
@@ -1104,7 +1110,7 @@ impl ContainerBuilder {
         }))
     }
 
-    fn build(&mut self, type_handle: TypeHandle) -> PyResult<Container> {
+    fn build(&mut self, py: Python<'_>, type_handle: TypeHandle) -> PyResult<Container> {
         let inner = self.__resolve_type_handle(type_handle)?;
         let mut dataclasses = std::mem::take(&mut self.dataclasses);
         let mut containers = Vec::with_capacity(self.next_dataclass_index);
@@ -1116,7 +1122,7 @@ impl ContainerBuilder {
             })?;
             containers.push(container);
         }
-        let registry = DataclassRegistry::new(containers);
+        let registry = DataclassRegistry::new(py, containers);
         Ok(Container { inner, registry })
     }
 }
@@ -1161,7 +1167,7 @@ impl ContainerBuilder {
     fn __build_dataclass_container(
         &self,
         py: Python<'_>,
-        cls: Py<PyAny>,
+        cls: Py<PyType>,
         fields: Vec<FieldHandle>,
         load_strategy: LoadStrategy,
         ignore_none: bool,

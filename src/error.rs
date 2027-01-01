@@ -1,7 +1,10 @@
 use pyo3::conversion::IntoPyObject;
+use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyList, PyString};
+
+use crate::container::FieldCommon;
 
 pub enum SerializationError {
     Single(Py<PyString>),
@@ -70,6 +73,27 @@ impl std::fmt::Debug for SerializationError {
             Self::Dict(d) => write!(f, "Dict({:?})", d.bind(py)),
         })
     }
+}
+
+pub fn null_error(py: Python<'_>, common: &FieldCommon) -> SerializationError {
+    SerializationError::Single(common.none_error.as_ref().map_or_else(
+        || intern!(py, "Field may not be null.").clone().unbind(),
+        |s| s.clone_ref(py),
+    ))
+}
+
+pub fn push_required_error<'py>(
+    py: Python<'py>,
+    errors: &mut Option<Bound<'py, PyDict>>,
+    name: &Bound<'py, PyString>,
+    common: &FieldCommon,
+) {
+    let err_list = common.required_error.as_ref().map_or_else(
+        || PyList::new(py, [intern!(py, "Missing data for required field.")]).unwrap(),
+        |s| PyList::new(py, [s.bind(py)]).unwrap(),
+    );
+    let err_dict = errors.get_or_insert_with(|| PyDict::new(py));
+    let _ = err_dict.set_item(name, err_list);
 }
 
 pub fn accumulate_error<'py, K: IntoPyObject<'py>>(

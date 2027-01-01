@@ -1,7 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use pyo3::prelude::*;
-use pyo3::types::PyString;
+use pyo3::types::{PyString, PyType};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[pyclass(eq, eq_int, from_py_object)]
@@ -398,12 +398,13 @@ impl std::fmt::Debug for FieldContainer {
 }
 
 pub struct DataclassContainer {
-    pub cls: Py<PyAny>,
+    pub cls: Py<PyType>,
     pub fields: Vec<DataclassField>,
     pub field_lookup: HashMap<String, usize>,
     pub load_strategy: LoadStrategy,
     pub ignore_none: bool,
     pub pre_loads: Vec<Py<PyAny>>,
+    pub has_base_in_schema: bool,
 }
 
 impl Clone for DataclassContainer {
@@ -415,13 +416,14 @@ impl Clone for DataclassContainer {
             load_strategy: self.load_strategy,
             ignore_none: self.ignore_none,
             pre_loads: self.pre_loads.iter().map(|f| f.clone_ref(py)).collect(),
+            has_base_in_schema: self.has_base_in_schema,
         })
     }
 }
 
 impl DataclassContainer {
     pub fn new(
-        cls: Py<PyAny>,
+        cls: Py<PyType>,
         load_strategy: LoadStrategy,
         ignore_none: bool,
         pre_loads: Vec<Py<PyAny>>,
@@ -433,6 +435,7 @@ impl DataclassContainer {
             load_strategy,
             ignore_none,
             pre_loads,
+            has_base_in_schema: false,
         }
     }
 
@@ -457,13 +460,27 @@ pub struct DataclassRegistry {
 }
 
 impl DataclassRegistry {
-    pub const fn new(containers: Vec<DataclassContainer>) -> Self {
+    pub fn new(py: Python<'_>, mut containers: Vec<DataclassContainer>) -> Self {
+        let classes: Vec<_> = containers.iter().map(|c| c.cls.clone_ref(py)).collect();
+        for container in &mut containers {
+            let cls = container.cls.bind(py);
+            container.has_base_in_schema = classes
+                .iter()
+                .any(|other| !cls.is(other) && cls.is_subclass(other.bind(py)).unwrap_or(true));
+        }
         Self { containers }
     }
 
     pub fn get(&self, index: usize) -> &DataclassContainer {
         &self.containers[index]
     }
+}
+
+pub type Rejections = BTreeMap<usize, (Py<PyAny>, Py<PyType>)>;
+
+pub struct DumpContext<'a> {
+    pub registry: &'a DataclassRegistry,
+    pub rejected: Rejections,
 }
 
 pub struct PrimitiveContainer {

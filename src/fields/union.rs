@@ -1,7 +1,7 @@
 use pyo3::intern;
 use pyo3::prelude::*;
 
-use crate::container::{DataclassRegistry, FieldContainer};
+use crate::container::{DataclassRegistry, DumpContext, FieldContainer};
 use crate::error::SerializationError;
 
 pub fn load_from_py(
@@ -21,13 +21,13 @@ pub fn load_from_py(
 }
 
 pub fn dump_to_py(
-    registry: &DataclassRegistry,
+    ctx: &mut DumpContext<'_>,
     value: &Bound<'_, PyAny>,
     variants: &[FieldContainer],
 ) -> Result<Py<PyAny>, SerializationError> {
     let py = value.py();
     for variant in variants {
-        if let Ok(result) = variant.dump_to_py(registry, value) {
+        if let Ok(result) = variant.dump_to_py(ctx, value) {
             return Ok(result);
         }
     }
