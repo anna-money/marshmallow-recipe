@@ -43,12 +43,20 @@ dependencies = [
 dev = [
     { name = "maturin" },
     { name = "multidict" },
+    { name = "pycountry" },
     { name = "pyperf" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "schwifty" },
     { name = "setuptools" },
     { name = "ty" },
     { name = "webargs" },
+]
+pycountry = [
+    { name = "pycountry" },
+]
+schwifty = [
+    { name = "schwifty" },
 ]
 
 [package.metadata]
@@ -56,14 +64,18 @@ requires-dist = [
     { name = "marshmallow", specifier = ">=2.20.5,<4" },
     { name = "maturin", marker = "extra == 'dev'", specifier = ">=1.15,<2.0" },
     { name = "multidict", marker = "extra == 'dev'", specifier = ">=6" },
+    { name = "pycountry", marker = "extra == 'dev'", specifier = ">=26.2.16" },
+    { name = "pycountry", marker = "extra == 'pycountry'", specifier = ">=26.2.16" },
     { name = "pyperf", marker = "extra == 'dev'", specifier = ">=2.7" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.8" },
+    { name = "schwifty", marker = "extra == 'dev'", specifier = ">=2026.11.0" },
+    { name = "schwifty", marker = "extra == 'schwifty'", specifier = ">=2026.11.0" },
     { name = "setuptools", marker = "extra == 'dev'" },
     { name = "ty", marker = "extra == 'dev'", specifier = "==1.5.0" },
     { name = "webargs", marker = "extra == 'dev'", specifier = ">=6" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dev", "pycountry", "schwifty"]
 
 [[package]]
 name = "maturin"
@@ -271,6 +283,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pycountry"
+version = "26.2.16"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/de/1d/061b9e7a48b85cfd69f33c33d2ef784a531c359399ad764243399673c8f5/pycountry-26.2.16.tar.gz", hash = "sha256:5b6027d453fcd6060112b951dd010f01f168b51b4bf8a1f1fc8c95c8d94a0801", size = 7711342, upload-time = "2026-02-17T03:42:52.367Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9c/42/7703bd45b62fecd44cd7d3495423097e2f7d28bc2e99e7c1af68892ab157/pycountry-26.2.16-py3-none-any.whl", hash = "sha256:115c4baf7cceaa30f59a4694d79483c9167dbce7a9de4d3d571c5f3ea77c305a", size = 8044600, upload-time = "2026-02-17T03:42:49.777Z" },
+]
+
+[[package]]
 name = "pygments"
 version = "2.21.1"
 source = { registry = "https://pypi.org/simple" }
@@ -308,6 +329,15 @@ wheels = [
 ]
 
 [[package]]
+name = "rstr"
+version = "4.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/96/41/e4d72a53048f98de98a7202b09d22033fdf28c4d08b389db17a3a8fc90d6/rstr-4.0.1.tar.gz", hash = "sha256:49ba77e388d2974756ce568c60f71118111c12d964ed29d1f06fb3fde3dd8159", size = 14521, upload-time = "2026-12-14T22:41:30.469Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e6/1f/8aa3793fd2914d07ea201f5a4c18ab24f8b7bad574e1be5b0eb4d3f3836c/rstr-4.0.1-py3-none-any.whl", hash = "sha256:2b2ef79786a6e3938f30ada2f65c6d54abcf458ba7a4304c8541b20f2a7605e4", size = 9972, upload-time = "2026-12-14T22:41:29.503Z" },
+]
+
+[[package]]
 name = "ruff"
 version = "0.17.8"
 source = { registry = "https://pypi.org/simple" }
@@ -330,6 +360,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/68/99/0965ccbdb7243221b33c89b9a7a4fbe58b3097794eeef86bd38afd405b47/ruff-0.17.8-py3-none-win32.whl", hash = "sha256:50575bffb2dca4d030675804713f9530aa96d5051af66311d42e5d791c80fdbe", size = 10031236, upload-time = "2026-12-17T17:07:16.763Z" },
     { url = "https://files.pythonhosted.org/packages/78/5d/dea1523ad4c93242561f12253f1abf8007da8f065670190e1262fc6144a5/ruff-0.17.8-py3-none-win_amd64.whl", hash = "sha256:8113402adfdac5d658656755bc8c56f457d28a9396aa6668c97d14df7f6a46d2", size = 10492674, upload-time = "2026-12-17T17:07:19.532Z" },
     { url = "https://files.pythonhosted.org/packages/e8/96/70da578a24876784bc3f79f4b7a1fa1b62e223d5583df41edd8794b23929/ruff-0.17.8-py3-none-win_arm64.whl", hash = "sha256:905fbc444636ab1625d9344b7a73053224a1012d18341d589cdce69b8f924c04", size = 9975276, upload-time = "2026-12-17T17:07:22.226Z" },
+]
+
+[[package]]
+name = "schwifty"
+version = "2026.11.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pycountry" },
+    { name = "rstr" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/75/18/12dca33b6cf89068fa7dfa5c841c2febe05ed21004e987f35d17e27cf194/schwifty-2026.11.4.tar.gz", hash = "sha256:5ba924c679d1265d05c44ba4bcf0e2b4faee5c2735f011c0761b02bc4f948fbd", size = 1065176, upload-time = "2026-11-23T13:49:44.168Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/0e/919e6dd22cb322cfd3519dbc989e0d5f2a10bfc0a4e88f349463f37aa789/schwifty-2026.11.4-py3-none-any.whl", hash = "sha256:64fbb693f42c68a74aa85514052f9b165c10c08b2c874bbd742c99bf842e7bd9", size = 499618, upload-time = "2026-11-23T13:49:43.014Z" },
 ]
 
 [[package]]

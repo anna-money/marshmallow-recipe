@@ -33,6 +33,12 @@ dependencies = [
 Homepage = "https://github.com/anna-money/marshmallow-recipe"
 
 [project.optional-dependencies]
+pycountry = [
+    "pycountry>=26.2.16",
+]
+schwifty = [
+    "schwifty>=2026.11.0",
+]
 dev = [
     "pytest==9.2.0",
     "ruff==0.17.8",
@@ -41,6 +47,8 @@ dev = [
     "pyperf>=2.7",
     "webargs>=6",
     "multidict>=6",
+    "pycountry>=26.2.16",
+    "schwifty>=2026.11.0",
     "ty==1.5.0",
 ]
 

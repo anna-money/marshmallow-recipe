@@ -40,7 +40,7 @@ loaded_user = mr.load(UserRegistration, user_dict)
 
 ## Regex Validation
 
-Pattern matching with `mr.regexp_validate()`:
+Pattern matching with `mr.validators.regexp()`:
 
 ```python
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -49,7 +49,7 @@ class ContactInfo:
     username: Annotated[
         str,
         mr.str_meta(
-            validate=mr.regexp_validate(
+            validate=mr.validators.regexp(
                 r"^[a-zA-Z0-9]{3,20}$",
                 error="Username must be 3-20 alphanumeric characters"
             )
@@ -59,7 +59,7 @@ class ContactInfo:
     # Phone: international format
     phone: Annotated[
         str,
-        mr.str_meta(validate=mr.regexp_validate(r"^\+?[1-9]\d{1,14}$", error="Invalid phone number")),
+        mr.str_meta(validate=mr.validators.regexp(r"^\+?[1-9]\d{1,14}$", error="Invalid phone number")),
     ]
 
 
@@ -71,19 +71,19 @@ contact = ContactInfo(
 
 ## Email Validation
 
-Email address validation with `mr.email_validate()`:
+Email address validation with `mr.validators.email()`:
 
 ```python
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class UserAccount:
     # Primary email: standard validation
-    email: Annotated[str, mr.str_meta(validate=mr.email_validate())]
+    email: Annotated[str, mr.str_meta(validate=mr.validators.email())]
 
     # Backup email: custom error message
     backup_email: Annotated[
         str,
         mr.str_meta(
-            validate=mr.email_validate(error="Please provide a valid backup email address")
+            validate=mr.validators.email(error="Please provide a valid backup email address")
         ),
     ]
 
@@ -106,6 +106,34 @@ user = UserAccount(
 # - Invalid domain
 # - Invalid user part
 ```
+
+## Currency, Country, IBAN and BIC Validation
+
+These validators need an extra:
+
+| Validator | Accepts | Extra |
+|---|---|---|
+| `mr.validators.currency()` | ISO 4217 code: `GBP` | `marshmallow-recipe[pycountry]` |
+| `mr.validators.country()` | ISO 3166-1 alpha-2 code: `GB` | `marshmallow-recipe[pycountry]` |
+| `mr.validators.iban()` | IBAN with a correct checksum: `GB29NWBK60161331926819` | `marshmallow-recipe[schwifty]` |
+| `mr.validators.bic()` | BIC of 8 or 11 characters: `NWBKGB2L` | `marshmallow-recipe[schwifty]` |
+
+```python
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Payee:
+    country: Annotated[str, mr.str_meta(validate=mr.validators.country())]
+    currency: Annotated[str, mr.str_meta(validate=mr.validators.currency())]
+    iban: Annotated[str, mr.str_meta(validate=mr.validators.iban(error="Invalid IBAN: {input}"))]
+    bic: Annotated[str | None, mr.str_meta(validate=mr.validators.bic())] = None
+
+
+payee = Payee(country="GB", currency="GBP", iban="GB29NWBK60161331926819")
+```
+
+Validators do not change the value, so only the canonical form is valid: `"gbp"` and
+`"GB29 NWBK 6016 1331 9268 19"` are not.
+
+The codes come from the installed packages and hold only the current ones. Validators run on dump too, so do not use `currency()` on historical data: a withdrawn code such as `"HRK"` is an error.
 
 ## Decimal Range Validation
 
@@ -256,13 +284,13 @@ class PaymentInfo:
     # Card number: exactly 16 digits
     card_number: Annotated[
         str,
-        mr.str_meta(validate=mr.regexp_validate(r"^\d{16}$", error="Card number must be exactly 16 digits")),
+        mr.str_meta(validate=mr.validators.regexp(r"^\d{16}$", error="Card number must be exactly 16 digits")),
     ]
 
     # CVV: 3 or 4 digits
     cvv: Annotated[
         str,
-        mr.str_meta(validate=mr.regexp_validate(r"^\d{3,4}$", error="CVV must be 3 or 4 digits")),
+        mr.str_meta(validate=mr.validators.regexp(r"^\d{3,4}$", error="CVV must be 3 or 4 digits")),
     ]
 
     # Amount: must be positive
@@ -442,7 +470,7 @@ class CleanedUser:
         str,
         mr.str_meta(
             strip_whitespaces=True,
-            validate=mr.email_validate(),
+            validate=mr.validators.email(),
         ),
     ]
 

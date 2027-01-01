@@ -20,7 +20,7 @@ class UserRegistration:
     user_id: Annotated[int, mr.meta(validate=lambda x: x > 0)]
     email: Annotated[
         str,
-        mr.str_meta(validate=mr.regexp_validate(r"^[\w\.-]+@[\w\.-]+\.\w+$", error="Invalid email format")),
+        mr.str_meta(validate=mr.validators.regexp(r"^[\w\.-]+@[\w\.-]+\.\w+$", error="Invalid email format")),
     ]
     age: Annotated[int, mr.meta(validate=mr.validate(lambda x: 18 <= x <= 120, error="Age must be between 18 and 120"))]
 
@@ -100,7 +100,7 @@ Nested structure errors are accessible via `nested_errors`:
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Address:
     street: Annotated[str, mr.meta(validate=lambda x: len(x) > 0)]
-    zip_code: Annotated[str, mr.str_meta(validate=mr.regexp_validate(r"^\d{5}$", error="ZIP must be 5 digits"))]
+    zip_code: Annotated[str, mr.str_meta(validate=mr.validators.regexp(r"^\d{5}$", error="ZIP must be 5 digits"))]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

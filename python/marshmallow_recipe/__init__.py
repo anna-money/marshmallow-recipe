@@ -40,10 +40,9 @@ Additional features:
     mr.json_schema(Class)           JSON Schema Draft 2020-12 generation.
     mr.pre_load                     Pre-load data transformation hook.
     mr.validate                     Validation with custom error messages.
-    mr.regexp_validate              Regex-based validation.
-    mr.email_validate               Email validation.
+    mr.validators                   Validators for currencies, countries, IBANs, BICs, emails and regexes.
 
-    See help(mr.json_schema), help(mr.validate) for details.
+    See help(mr.json_schema), help(mr.validate), help(mr.validators) for details.
 
 Quick example::
 
@@ -214,6 +213,6 @@ __version__ = _get_version("marshmallow-recipe")
 
 version = f"{__version__}, Python {sys.version}"
 
-from marshmallow_recipe import nuked  # noqa: E402
+from marshmallow_recipe import nuked, validators  # noqa: E402
 
-__all__ = (*__all__, "nuked")
+__all__ = (*__all__, "nuked", "validators")
