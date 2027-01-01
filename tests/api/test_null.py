@@ -68,6 +68,7 @@ NULLABLE_TYPES: list[Any] = [
     OptionalIntAlias,
     Annotated[int | None, mr.meta(validate=lambda x: x > 0)],
     Annotated[OptionalUnionAlias, mr.meta(description="id")],
+    Annotated[OptionalIntAlias, mr.meta(description="id")],
 ]
 
 
@@ -274,6 +275,19 @@ class TestNullDump:
 
 
 class TestNullLoad:
+    @pytest.mark.parametrize("data", [b"{}", b'{"value":null}'])
+    @pytest.mark.parametrize(
+        "value_type",
+        [
+            Annotated[OptionalUnionAlias, mr.meta(description="id")],
+            Annotated[OptionalIntAlias, mr.meta(description="id")],
+        ],
+        ids=str,
+    )
+    def test_annotated_optional_alias(self, impl: Serializer, value_type: Any, data: bytes) -> None:
+        result = impl.load(ValueOf[value_type], data)
+        assert result == ValueOf[Any](value=None)
+
     def test_absent_with_default_none(self, impl: Serializer) -> None:
         cls: Any = WithIntDefaultNone
         result = impl.load(cls, b"{}")

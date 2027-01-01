@@ -1110,7 +1110,7 @@ impl ContainerBuilder {
         }))
     }
 
-    fn build(&mut self, type_handle: TypeHandle) -> PyResult<Container> {
+    fn build(&mut self, py: Python<'_>, type_handle: TypeHandle) -> PyResult<Container> {
         let inner = self.__resolve_type_handle(type_handle)?;
         let mut dataclasses = std::mem::take(&mut self.dataclasses);
         let mut containers = Vec::with_capacity(self.next_dataclass_index);
@@ -1122,7 +1122,7 @@ impl ContainerBuilder {
             })?;
             containers.push(container);
         }
-        let registry = DataclassRegistry::new(containers);
+        let registry = DataclassRegistry::new(py, containers);
         Ok(Container { inner, registry })
     }
 }

@@ -1,6 +1,6 @@
 import dataclasses
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import marshmallow
 import pytest
@@ -80,6 +80,17 @@ class ChildOfTwoBases(FirstBase, SecondBase):
     pass
 
 
+@runtime_checkable
+@dataclasses.dataclass(kw_only=True)
+class GenericProtocol[T](Protocol):  # ty: ignore[invalid-dataclass]
+    value: T
+
+
+@dataclasses.dataclass(kw_only=True)
+class ChildOfProtocol(GenericProtocol[str]):
+    extra: str
+
+
 @dataclasses.dataclass(kw_only=True)
 class Page[T]:
     items: list[T]
@@ -117,8 +128,6 @@ def build_child_without_attribute() -> Child:
 
 
 class LazyItems(list[Any]):
-    """Builds every item anew, so that the address of a dumped item can be reused by a later one."""
-
     __slots__ = ()
 
     def __iter__(self) -> Iterator[Any]:
@@ -174,6 +183,24 @@ class TestUnionSubclassDump:
                 ConcreteChild(value="a", extra="b"),
                 b'{"value":{"value":"a","extra":"b"}}',
                 id="child_of_generic",
+            ),
+            pytest.param(
+                GenericProtocol[int] | ChildOfProtocol,
+                ChildOfProtocol(value="a", extra="b"),
+                b'{"value":{"value":"a","extra":"b"}}',
+                id="child_of_protocol",
+            ),
+            pytest.param(
+                GenericProtocol[int] | GenericBase[str],
+                GenericBase(value="a"),
+                b'{"value":{"value":"a"}}',
+                id="implementation_of_protocol",
+            ),
+            pytest.param(
+                list[Child | GrandchildWithStr] | list[Base],
+                [GrandchildWithStr(name="a", x="b"), Base(name="c")],
+                b'{"value":[{"name":"a"},{"name":"c"}]}',
+                id="retried_by_next_list",
             ),
             pytest.param(
                 WithBaseAnd[Child] | WithBaseAnd[GrandchildWithStr],
@@ -255,6 +282,12 @@ class TestNukedUnionSubclassDump:
             mr.nuked.dump(ValueOf[GenericChild[int] | Base], ValueOf[Any](value=GenericChild(name="a", value=value)))
         assert exc.value.messages == {"value": [UNION_ERROR]}
 
+    def test_broken_child_is_not_dumped_as_protocol(self) -> None:
+        value = build_untyped(ChildOfProtocol, value="a", extra=None)
+        with pytest.raises(marshmallow.ValidationError) as exc:
+            mr.nuked.dump(ValueOf[ChildOfProtocol | GenericProtocol[str]], ValueOf[Any](value=value))
+        assert exc.value.messages == {"value": [UNION_ERROR]}
+
     def test_broken_child_is_not_dumped_as_sibling_of_last_rejecting_class(self) -> None:
         value = build_untyped(ChildOfTwoGrandchildren, name="a", x=None, z=1)
         with pytest.raises(marshmallow.ValidationError) as exc:
@@ -274,6 +307,9 @@ class TestNukedUnionSubclassDump:
             pytest.param(Child | Base, Child(name="a", x=1), {"name": "a", "x": 1}, id="child_first"),
             pytest.param(Base | Child, Child(name="a", x=1), {"name": "a"}, id="base_first"),
             pytest.param(GenericBase[int] | GenericBase[str], GenericBase(value="a"), {"value": "a"}, id="same_class"),
+            pytest.param(
+                GenericProtocol[int] | GenericProtocol[str], GenericBase(value="a"), {"value": "a"}, id="same_protocol"
+            ),
         ],
     )
     def test_valid_at_root(self, cls: Any, value: Any, expected: Any) -> None:

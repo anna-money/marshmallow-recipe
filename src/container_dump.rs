@@ -168,8 +168,6 @@ impl FieldContainer {
 }
 
 impl DataclassContainer {
-    /// Once a class has rejected an instance, only the same class (with other type arguments) or its subclass may dump
-    /// it: any other variant of a union would silently lose fields.
     pub fn dump_to_py(
         &self,
         ctx: &mut DumpContext<'_>,
@@ -181,7 +179,7 @@ impl DataclassContainer {
 
         if !value.is_instance(cls).unwrap_or(false)
             || ctx.rejected.get(&address).is_some_and(|(_, rejected_by)| {
-                !cls.is_subclass(rejected_by.bind(py)).unwrap_or(false)
+                !cls.is_subclass(rejected_by.bind(py)).unwrap_or(true)
             })
         {
             return Err(SerializationError::Single(
@@ -195,11 +193,11 @@ impl DataclassContainer {
         }
 
         let result = self.dump_fields(ctx, value);
-        if result.is_err() {
+        if result.is_ok() {
+            ctx.rejected.remove(&address);
+        } else if self.has_base_in_schema || !value.is_exact_instance(cls) {
             ctx.rejected
                 .insert(address, (value.clone().unbind(), self.cls.clone_ref(py)));
-        } else {
-            ctx.rejected.remove(&address);
         }
         result
     }
