@@ -6,14 +6,34 @@ import marshmallow_recipe as mr
 
 class TestEmailValidate:
     @pytest.mark.parametrize(
-        "email", ["user@example.com", "test.user+tag@domain.co.uk", "user@localhost", "backup@domain.org"]
+        "email",
+        [
+            "user@example.com",
+            "test.user+tag@domain.co.uk",
+            "user@localhost",
+            "backup@domain.org",
+            "user@[127.0.0.1]",
+            "user@bücher.example",
+        ],
     )
     def test_valid_email(self, email: str) -> None:
         validator = mr.email_validate()
         validator(email)
 
     @pytest.mark.parametrize(
-        "email", ["", "notanemail", "user@", "@domain.com", '"very.unusual.@.unusual.com"@example.com']
+        "email",
+        [
+            "",
+            "notanemail",
+            "user@",
+            "@domain.com",
+            '"very.unusual.@.unusual.com"@example.com',
+            "user\n@example.com",
+            "first.last\n@example.com",
+            "user@example.com\n",
+            "user@bücher.example\n",
+            "user@[127.0.0.1]\n",
+        ],
     )
     def test_invalid_email(self, email: str) -> None:
         validator = mr.email_validate()

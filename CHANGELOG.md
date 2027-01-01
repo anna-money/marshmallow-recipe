@@ -9,6 +9,7 @@
 * [Bump dependencies](https://github.com/anna-money/marshmallow-recipe/pull/341)
   * Building from source needs Rust 1.89 or newer; before, 1.85.
   * The source distribution is in the pax tar format, which PyPI will require; before, it was in the GNU one.
+* Reject a line break at the end of the local part or the domain in `mr.email_validate`, with any supported marshmallow
 
 
 ## v0.0.111 (2026-11-26)
